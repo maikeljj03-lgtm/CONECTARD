@@ -5,23 +5,23 @@
     <header class="guest-bar">
       <a routerLink="/landing" aria-label="ConectaRD, inicio"><app-logo [size]="30"></app-logo></a>
       <div class="guest-bar__actions">
-        <a class="btn btn--ghost btn--sm" routerLink="/auth/login">Iniciar sesión</a>
+        <a class="btn btn--ghost btn--sm" routerLink="/auth/login">{{ 'rf56.landing.login' | t }}</a>
         <a class="btn btn--primary btn--sm" routerLink="/auth/register">Únete</a>
       </div>
     </header>
   }
 
   <main class="page">
-    <a class="back-link" routerLink="/explorar"><app-icon name="arrow-left"></app-icon> Explorar</a>
+    <a class="back-link" routerLink="/explorar"><app-icon name="arrow-left"></app-icon> {{ 'rf56.report.explore' | t }}</a>
 
     @if (loading) {
-      <div class="page-state"><span class="spinner"></span><p>Cargando el reporte…</p></div>
+      <div class="page-state"><span class="spinner"></span><p>{{ 'rf56.report.loading' | t }}</p></div>
     } @else if (notFound) {
       <div class="page-state">
         <app-icon class="page-state__icon" name="search"></app-icon>
-        <h1>No encontramos este reporte</h1>
+        <h1>{{ 'rf56.report.notFound' | t }}</h1>
         <p>Puede que el enlace esté incompleto o que su autor lo haya eliminado.</p>
-        <a class="btn btn--primary" routerLink="/explorar">Ver otros reportes</a>
+        <a class="btn btn--primary" routerLink="/explorar">{{ 'rf56.report.other' | t }}</a>
       </div>
     } @else if (error) {
       <div class="alert alert--error" role="alert"><app-icon name="alert-circle"></app-icon><span>{{ error }}</span></div>
@@ -43,7 +43,7 @@
                 <span class="report-gallery__count">{{ activeIndex + 1 }} / {{ media.length }}</span>
               }
             } @else {
-              <span class="report-gallery__empty"><app-icon [name]="category.icon"></app-icon><small>Sin fotos</small></span>
+              <span class="report-gallery__empty"><app-icon [name]="category.icon"></app-icon><small>{{ 'rf56.report.noPhotos' | t }}</small></span>
             }
           </div>
 

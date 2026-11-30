@@ -1,11 +1,11 @@
 import { Injectable, NgZone, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { BehaviorSubject } from 'rxjs';
+import { BehaviorSubject, firstValueFrom } from 'rxjs';
+import { SwPush } from '@angular/service-worker';
 import type { AppNotification } from '../models/engagement.model';
 import { AuthService } from './auth.service';
 
-const BROWSER_KEY = 'conectard.browser-notifications';
 const PAGE_SIZE = 30;
 
 /**
@@ -17,6 +17,7 @@ export class NotificationsService {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly zone = inject(NgZone);
+  private readonly swPush = inject(SwPush);
 
   /** Últimas notificaciones (las más nuevas primero). */
   readonly items$ = new BehaviorSubject<AppNotification[]>([]);
@@ -26,6 +27,8 @@ export class NotificationsService {
   private channel?: RealtimeChannel;
   private userId: string | null = null;
   private starting?: Promise<void>;
+
+  get pushSupported(): boolean { return this.swPush.isEnabled && !!this.auth.pushPublicKey; }
 
   /** Empieza a escuchar (una sola vez por sesión). */
   start(): Promise<void> {
@@ -37,6 +40,7 @@ export class NotificationsService {
 
   /** Deja de escuchar y limpia (al cerrar sesión). */
   async stop(): Promise<void> {
+    if (this.pushSupported && await firstValueFrom(this.swPush.subscription)) await this.removePushSubscription().catch(() => undefined);
     const client = await this.auth.supabase();
     if (this.channel) await client.removeChannel(this.channel);
     this.channel = undefined;
@@ -101,16 +105,11 @@ export class NotificationsService {
   // ---------- Avisos del navegador (RF-34) ----------
 
   get browserSupported(): boolean {
-    return typeof window !== 'undefined' && 'Notification' in window;
+    return this.pushSupported && typeof window !== 'undefined' && 'Notification' in window;
   }
 
   get browserEnabled(): boolean {
-    if (!this.browserSupported) return false;
-    try {
-      return Notification.permission === 'granted' && localStorage.getItem(BROWSER_KEY) !== 'off';
-    } catch {
-      return false;
-    }
+    try { return this.pushSupported && localStorage.getItem('conectard.push-enabled') === 'on'; } catch { return false; }
   }
 
   get browserBlocked(): boolean {
@@ -120,21 +119,24 @@ export class NotificationsService {
   /** Pide permiso al navegador y activa los avisos. Devuelve si quedaron activos. */
   async enableBrowser(): Promise<boolean> {
     if (!this.browserSupported) return false;
-    const permission = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
     try {
-      localStorage.setItem(BROWSER_KEY, permission === 'granted' ? 'on' : 'off');
-    } catch {
-      // Sin almacenamiento: queda según el permiso del navegador.
-    }
-    return permission === 'granted';
+      const subscription = await this.swPush.requestSubscription({ serverPublicKey: this.auth.pushPublicKey });
+      const client = await this.auth.supabase();
+      const user = await this.auth.getCurrentUser();
+      if (!user) return false;
+      const { error } = await client.from('push_subscriptions').upsert({
+        user_id: user.id, endpoint: subscription.endpoint,
+        p256dh: this.key(subscription, 'p256dh'), auth: this.key(subscription, 'auth'),
+      }, { onConflict: 'endpoint' });
+      if (error) throw error;
+      try { localStorage.setItem('conectard.push-enabled', 'on'); } catch { /* Persistencia opcional. */ }
+      return true;
+    } catch { return false; }
   }
 
   disableBrowser(): void {
-    try {
-      localStorage.setItem(BROWSER_KEY, 'off');
-    } catch {
-      // Nada que guardar.
-    }
+    try { localStorage.setItem('conectard.push-enabled', 'off'); } catch { /* Persistencia opcional. */ }
+    void this.removePushSubscription();
   }
 
   private async doStart(): Promise<void> {
@@ -156,18 +158,19 @@ export class NotificationsService {
     if (this.items$.value.some((n) => n.id === item.id)) return;
     this.items$.next([item, ...this.items$.value].slice(0, PAGE_SIZE));
     this.unread$.next(this.unread$.value + 1);
-    // Aviso del sistema solo si la app no está a la vista (si está a la vista, se ve la campanita).
-    if (this.browserEnabled && document.visibilityState !== 'visible') {
-      try {
-        const notice = new Notification(item.title, { body: item.body ?? undefined, icon: '/assets/icon/favicon.png', tag: `crd-${item.id}` });
-        notice.onclick = () => this.zone.run(() => {
-          window.focus();
-          void this.open(item);
-          notice.close();
-        });
-      } catch {
-        // Algunos navegadores móviles solo permiten avisos desde un service worker.
-      }
-    }
+  }
+
+  private key(subscription: PushSubscription, name: 'p256dh' | 'auth'): string {
+    const value = subscription.getKey(name);
+    if (!value) throw new Error(`Falta la clave ${name} de la suscripción push.`);
+    return btoa(String.fromCharCode(...new Uint8Array(value)));
+  }
+
+  private async removePushSubscription(): Promise<void> {
+    const subscription = await firstValueFrom(this.swPush.subscription);
+    if (!subscription) return;
+    const client = await this.auth.supabase();
+    await client.from('push_subscriptions').delete().eq('endpoint', subscription.endpoint);
+    await this.swPush.unsubscribe();
   }
 }

@@ -12,9 +12,9 @@
       </div>
     } @else if (profile) {
       <header class="page-head">
-        <p class="page-kicker">Tu cuenta</p>
-        <h1>Mi perfil</h1>
-        <p>Esta información ayuda a tu comunidad a saber quién participa. Tu correo nunca se muestra.</p>
+        <p class="page-kicker">{{ 'rf56.profile.account' | t }}</p>
+        <h1>{{ 'rf56.profile.title' | t }}</h1>
+        <p>{{ 'rf56.profile.privacy' | t }}</p>
       </header>
 
       @if (noPermission) {
@@ -41,7 +41,7 @@
 
           <!-- Rol y permisos (RF-03) -->
           <div class="identity__section">
-            <h3>Lo que puedes hacer</h3>
+            <h3>{{ 'rf56.profile.permissions' | t }}</h3>
             <ul class="perm-list">
               @for (permission of myPermissions; track permission) { <li><app-icon name="check"></app-icon>{{ permission }}</li> }
             </ul>
@@ -50,7 +50,7 @@
           <!-- Voluntariado (RF-03) -->
           @if (profile.role === 'citizen' || volunteerPending || volunteerRejected) {
             <div class="identity__section">
-              <h3>Voluntariado</h3>
+              <h3>{{ 'rf56.profile.volunteer' | t }}</h3>
               @if (volunteerPending) {
                 <p class="status-line status-line--wait"><app-icon name="clock"></app-icon> Tu solicitud para ser voluntario está en revisión.</p>
               } @else {
@@ -69,7 +69,7 @@
 
           <!-- Verificación (RF-06) -->
           <div class="identity__section">
-            <h3>Verificación</h3>
+            <h3>{{ 'rf56.profile.verification' | t }}</h3>
             @if (profile.role === 'organization' || profile.role === 'institution') {
               <p class="status-line status-line--ok"><app-icon name="shield-check"></app-icon> Cuenta verificada como {{ roleLabels[profile.role].toLowerCase() }}.</p>
             } @else if (lastRequest && lastRequest.status === 'pending') {

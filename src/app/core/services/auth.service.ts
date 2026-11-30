@@ -15,6 +15,7 @@ interface SupabaseRuntimeConfig {
   supabaseUrl: string;
   supabasePublishableKey: string;
   signupOtpEnabled?: boolean;
+  webPushVapidPublicKey?: string;
 }
 
 /** Respuesta pública de GET /auth/v1/settings (solo lo que usamos). */
@@ -39,6 +40,7 @@ export class AuthService {
   private signupOtpEnabled = false;
   private supabaseUrl = '';
   private supabasePublishableKey = '';
+  private webPushVapidPublicKey = '';
   private enabledProvidersPromise?: Promise<Set<string> | null>;
 
   private readonly fetchWithTimeout: typeof fetch = async (input, init = {}) => {
@@ -103,6 +105,7 @@ export class AuthService {
     }
 
     this.signupOtpEnabled = config.signupOtpEnabled === true;
+    this.webPushVapidPublicKey = config.webPushVapidPublicKey ?? '';
     this.supabaseUrl = config.supabaseUrl;
     this.supabasePublishableKey = config.supabasePublishableKey;
 
@@ -121,6 +124,8 @@ export class AuthService {
     });
     return client;
   }
+
+  get pushPublicKey(): string { return this.webPushVapidPublicKey; }
 
   /**
    * URL pública de un archivo de un bucket público, sin llamar a la red.

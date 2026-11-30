@@ -9,3 +9,10 @@ content_path = "./supabase/templates/magic-link-otp.html"
 # RF-57: la API de datos abiertos es pública (no pide sesión).
 [functions.public-api]
 verify_jwt = false
+
+# Estas funciones validan su propio secreto de invocación.
+[functions.weekly-digest]
+verify_jwt = false
+
+[functions.push-notification]
+verify_jwt = false

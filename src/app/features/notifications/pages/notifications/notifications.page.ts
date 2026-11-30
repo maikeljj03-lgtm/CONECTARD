@@ -79,7 +79,7 @@ export class NotificationsPage implements OnInit, OnDestroy {
       this.browserEnabled = false;
     } else {
       this.browserEnabled = await this.notifications.enableBrowser();
-      if (!this.browserEnabled) this.error = 'El navegador no dio permiso para mostrar avisos. Puedes activarlo en la configuración del sitio (ícono del candado).';
+      if (!this.browserEnabled) this.error = 'No se pudo activar el envío push. Verifica que el sitio esté publicado con HTTPS y que la clave VAPID esté configurada.';
     }
     this.changeDetector.markForCheck();
   }

@@ -31,7 +31,6 @@ export class EventFormPage implements OnInit {
   readonly today = toDateInput(new Date());
 
   eventId: string | null = null;
-  previousReportIds: string[] = [];
   linked: PublicReport[] = [];
   search = '';
   results: PublicReport[] = [];
@@ -83,8 +82,8 @@ export class EventFormPage implements OnInit {
             municipality: event.municipality ?? '',
             capacity: event.capacity ?? '',
           });
-          this.previousReportIds = await this.eventsService.reportIds(event.id);
-          this.linked = await this.reportsService.listPublicByIds(this.previousReportIds);
+          const linkedReportIds = await this.eventsService.reportIds(event.id);
+          this.linked = await this.reportsService.listPublicByIds(linkedReportIds);
         }
       } else {
         // Nueva jornada: si viene desde un reporte, se liga y se toma su zona.
@@ -205,7 +204,7 @@ export class EventFormPage implements OnInit {
     try {
       const ids = this.linked.map((report) => report.id);
       if (this.eventId) {
-        await this.eventsService.update(this.eventId, input, ids, this.previousReportIds);
+        await this.eventsService.update(this.eventId, input, ids);
         await this.router.navigate(['/jornadas', this.eventId]);
       } else {
         const id = await this.eventsService.create(input, ids);

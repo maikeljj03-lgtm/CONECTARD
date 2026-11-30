@@ -61,6 +61,7 @@ npm.cmd run build
    - [20261119000000_admin_console.sql](supabase/migrations/20261119000000_admin_console.sql): consola de administración (RF-39 a RF-43, RF-52): bloqueo de cuentas que impide publicar y también iniciar sesión (`admin_set_user_block`, `banned_until`), registro de auditoría inalterable escrito por disparadores (`admin_audit_log`, `admin_audit_entries`), listas paginadas de usuarios y reportes con el autor real de los anónimos (`admin_users_page`, `admin_reports_page`, `admin_user_detail`) y resumen con series diarias, categorías, provincias y tiempo de respuesta por institución (`admin_dashboard`).
    - [20261120000000_assignment_ai.sql](supabase/migrations/20261120000000_assignment_ai.sql): módulos 6 y 7. RF-42: cada reporte se asigna solo a la institución responsable según provincia, municipio y categoría (gana la más específica; si empatan, la de menos carga), con aviso a la institución, reasignación manual (`admin_assign_report`) y zona de atención editable por la administración (`admin_set_institution_scope`, `admin_institutions`); solo la institución asignada gestiona el reporte. RF-45: reportes parecidos a menos de 150 m (`nearby_similar_reports`, que la app muestra antes de enviar), marca automática de posible duplicado y unión con el original que traslada apoyos y voluntarios (`admin_resolve_duplicate`). RF-46: huella de cada foto y datos de cámara calculados en el teléfono; las fotos repetidas de otra persona o sin datos de cámara quedan marcadas para la moderación (`media_flags`). RF-44 y RF-47: límite diario de uso de la inteligencia artificial (`consume_ai_quota`).
    - [20261121000000_platform.sql](supabase/migrations/20261121000000_platform.sql): módulo 8. RF-51: teléfonos de contacto y ubicaciones de las alertas cifrados con AES-256 (pgcrypto) con una clave guardada en Supabase Vault (`conectard_data_key`); el teléfono completo solo lo ve un administrador y queda en la auditoría (`admin_contact_phone`). RF-53: si una cuenta de administración o de institución activa la verificación en dos pasos, sus permisos especiales exigen la sesión verificada (`mfa_satisfied`, aal2). RF-57: estadísticas abiertas (`public_stats`). RF-58: sensores IoT con clave propia (solo se guarda su huella SHA-256) que crean un reporte cuando una medición pasa el límite (`iot_submit_reading`). RF-59: zonas catastrales importadas en GeoJSON y tipo de terreno de cada reporte (`admin_import_cadastral_zones`, `land_status`). RF-61: alertas por radio de distancia (`save_alert_subscription`). RF-62: constancias de voluntariado verificables (`issue_volunteer_certificate`, `verify_certificate`). RF-63: encuesta de satisfacción al resolverse un reporte (`submit_report_survey`, `admin_satisfaction`). Además, el filtro de lenguaje ofensivo reconoce los plurales.
+   - [20261125000000_atomic_event_save.sql](supabase/migrations/20261125000000_atomic_event_save.sql): guardar o editar una jornada y sus reportes vinculados en una sola transacción (`save_community_event`), para que un fallo al enlazar reportes no deje cambios parciales.
 8. Para tener un administrador que revise verificaciones, ejecuta en el SQL Editor (cambiando el correo):
 
    ```sql
@@ -72,18 +73,21 @@ npm.cmd run build
 
 ### Inteligencia artificial (RF-44 y RF-47)
 
-La sugerencia de categoría a partir de la foto (`supabase/functions/classify-report-photo`) usa Claude (`claude-opus-5`). El asistente (`supabase/functions/assistant-chat`) usa Gemini (`gemini-3.5-flash-lite`). Las claves nunca llegan a la app: se guardan como secretos de las funciones de Supabase. Para activarlas, con la [CLI de Supabase](https://supabase.com/docs/guides/cli) enlazada al proyecto:
+La sugerencia de categoría a partir de la foto (`supabase/functions/classify-report-photo`) usa Claude (`claude-opus-5`). El asistente (`supabase/functions/assistant-chat`) también usa Anthropic (`claude-sonnet-5`). Ambas funciones comparten la misma clave secreta `ANTHROPIC_API_KEY`, que nunca llega a la app:
 
 ```bash
 supabase secrets set ANTHROPIC_API_KEY=<tu clave de console.anthropic.com>
-supabase secrets set GEMINI_API_KEY=<tu clave de aistudio.google.com>
 supabase functions deploy classify-report-photo
 supabase functions deploy assistant-chat
 ```
 
 El proyecto debe estar enlazado con `supabase link --project-ref <project-ref>` y la CLI debe tener una sesión iniciada (`supabase login`). El `project-ref` aparece al comienzo del dominio del proyecto en Supabase. La clave se pega directamente en la terminal y no se comparte en el chat ni se agrega al archivo `.env` de la aplicación.
 
-Mientras no estén desplegadas o les falte su secreto, la app no muestra la sugerencia de foto y el asistente avisa que todavía no está activado; el resto de la app funciona igual. Cada persona tiene un límite diario de 30 fotos analizadas y 40 mensajes. Para cambiar el modelo de clasificación de fotos, edita `AI_MODEL` en `supabase/functions/_shared/conectard-ai.ts`; el modelo del asistente se configura en `GEMINI_MODEL` dentro de `supabase/functions/assistant-chat/index.ts`.
+Mientras no estén desplegadas o les falte su secreto, la app no muestra la sugerencia de foto y el asistente avisa que todavía no está activado; el resto de la app funciona igual. Cada persona tiene un límite diario de 30 fotos analizadas y 40 mensajes. Para cambiar los modelos, edita `AI_MODEL` en `supabase/functions/_shared/conectard-ai.ts` y `ANTHROPIC_MODEL` en `supabase/functions/assistant-chat/index.ts`.
+
+### Notificaciones aunque la app esté cerrada (RF-34)
+
+Requiere generar un par de claves VAPID (por ejemplo, con `npx web-push generate-vapid-keys`). Publica la clave pública como `NEXT_PUBLIC_WEB_PUSH_VAPID_PUBLIC_KEY` en el entorno del build de Angular. En Supabase configura `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` (por ejemplo `mailto:soporte@tu-dominio.do`) y `PUSH_WEBHOOK_SECRET`; luego despliega `supabase functions deploy push-notification`. En Supabase Vault guarda `conectard_push_url` (URL completa de la Edge Function) y `conectard_push_secret` (el mismo valor de `PUSH_WEBHOOK_SECRET`). La migración RF-34 crea la tabla de suscripciones y el trigger. Requiere HTTPS y service workers; en desarrollo local el service worker de Angular está desactivado.
 
 ### Plataforma (módulo 8)
 
@@ -91,6 +95,7 @@ Mientras no estén desplegadas o les falte su secreto, la app no muestra la suge
 - **Tema, idioma y accesibilidad (RF-49, RF-54, RF-56):** tema claro, oscuro o del sistema; español, inglés y creole haitiano (`src/app/core/i18n/messages.ts`); enlace "Saltar al contenido", foco visible, movimiento reducido y contraste AA comprobado con axe-core en las pantallas principales.
 - **Dictado por voz (RF-55):** botón "Dictar" en la descripción del reporte (usa el reconocimiento de voz del navegador; si no lo tiene, el botón no aparece).
 - **API de datos abiertos (RF-57):** `supabase functions deploy public-api --no-verify-jwt`. La documentación está en `/datos-abiertos` y la especificación en `<proyecto>/functions/v1/public-api/v1/openapi.json`.
+- **Resumen semanal por correo (RF-35):** despliega `weekly-digest` (configurada sin JWT porque valida `CRON_SECRET`) y configura `RESEND_API_KEY`, `DIGEST_FROM`, `APP_URL` y `CRON_SECRET`. Programa el cron de los lunes a las 13:00 UTC desde SQL Editor; usa Vault para almacenar URL y secreto de la llamada programada.
 - **Sensores (RF-58):** se registran en Consola → Sensores (la clave se muestra una sola vez). Cada sensor envía sus mediciones así:
 
   ```bash

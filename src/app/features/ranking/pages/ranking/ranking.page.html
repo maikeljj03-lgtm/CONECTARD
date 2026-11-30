@@ -11,15 +11,15 @@
 
   <main class="page">
     <header class="page-head">
-      <p class="page-kicker">Ranking comunitario</p>
-      <h1>Quienes más mejoran su comunidad</h1>
-      <p>Puntos por reportar, apoyar, comentar, sumarse y asistir a jornadas. Los reportes rechazados no cuentan.</p>
+      <p class="page-kicker">{{ 'rf56.ranking.kicker' | t }}</p>
+      <h1>{{ 'rf56.ranking.title' | t }}</h1>
+      <p>{{ 'rf56.ranking.description' | t }}</p>
     </header>
 
     <div class="rank-toolbar">
       <div class="tabs" role="tablist" aria-label="Quiénes">
-        <button type="button" role="tab" class="tab" [class.is-active]="audience === 'personas'" [attr.aria-selected]="audience === 'personas'" (click)="setAudience('personas')">Personas</button>
-        <button type="button" role="tab" class="tab" [class.is-active]="audience === 'organizaciones'" [attr.aria-selected]="audience === 'organizaciones'" (click)="setAudience('organizaciones')">ONG e instituciones</button>
+        <button type="button" role="tab" class="tab" [class.is-active]="audience === 'personas'" [attr.aria-selected]="audience === 'personas'" (click)="setAudience('personas')">{{ 'rf56.ranking.people' | t }}</button>
+        <button type="button" role="tab" class="tab" [class.is-active]="audience === 'organizaciones'" [attr.aria-selected]="audience === 'organizaciones'" (click)="setAudience('organizaciones')">{{ 'rf56.ranking.orgs' | t }}</button>
       </div>
       <div class="rank-filters">
         <div class="tabs" role="tablist" aria-label="Período">
@@ -46,7 +46,7 @@
         } @else if (!rows.length) {
           <div class="card result">
             <span class="result__icon"><app-icon name="trophy"></app-icon></span>
-            <h2>Todavía no hay puntos en este período</h2>
+            <h2>{{ 'rf56.ranking.empty' | t }}</h2>
             <p class="muted">Reporta, apoya y participa en jornadas para aparecer aquí.</p>
           </div>
         } @else {

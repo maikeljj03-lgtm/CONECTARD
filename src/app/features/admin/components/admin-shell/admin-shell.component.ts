@@ -7,6 +7,8 @@ import { AuthService } from '../../../../core/services/auth.service';
 import { NotificationsService } from '../../../../core/services/notifications.service';
 import { ProfileService } from '../../../../core/services/profile.service';
 import { RolesService } from '../../../../core/services/roles.service';
+import { t } from '../../../../core/i18n/i18n';
+import type { MessageKey } from '../../../../core/i18n/messages';
 
 interface NavItem {
   path: string;
@@ -88,6 +90,19 @@ export class AdminShellComponent implements OnInit, OnDestroy {
     return item.badge && this.queues ? this.queues[item.badge] ?? 0 : 0;
   }
 
+  groupKey(title: string): MessageKey {
+    const keys: Record<string, MessageKey> = {
+      General: 'rf56.admin.group.general', Gestión: 'rf56.admin.group.gestión',
+      Moderación: 'rf56.admin.group.moderation', Ciudad: 'rf56.admin.group.ciudad', Control: 'rf56.admin.group.control',
+    };
+    return keys[title] ?? 'rf56.admin.group.general';
+  }
+
+  navKey(path: string): MessageKey {
+    const key = `rf56.admin.nav.${path}` as MessageKey;
+    return key;
+  }
+
   async signOut(): Promise<void> {
     await this.notifications.stop().catch(() => undefined);
     await this.auth.signOut();
@@ -108,7 +123,14 @@ export class AdminShellComponent implements OnInit, OnDestroy {
   private readTitle(): void {
     let snapshot = this.router.routerState.snapshot.root;
     while (snapshot.firstChild) snapshot = snapshot.firstChild;
-    this.title = (snapshot.data['title'] as string) ?? 'Administración';
+    const rawTitle = (snapshot.data['title'] as string) ?? 'Administración';
+    const titleKeys: Record<string, MessageKey> = {
+      'Resumen general': 'rf56.admin.title.resumen', 'Usuarios y roles': 'rf56.admin.title.usuarios',
+      Reportes: 'rf56.admin.title.reportes', Denuncias: 'rf56.admin.title.denuncias',
+      Verificaciones: 'rf56.admin.title.verificaciones', Voluntarios: 'rf56.admin.title.voluntarios',
+      Sensores: 'rf56.admin.title.sensores', Catastro: 'rf56.admin.title.catastro', Auditoría: 'rf56.admin.title.auditoria',
+    };
+    this.title = titleKeys[rawTitle] ? t(titleKeys[rawTitle]) : t('rf56.admin.heading');
     this.subtitle = (snapshot.data['subtitle'] as string) ?? '';
     this.changeDetector.markForCheck();
   }

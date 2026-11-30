@@ -15,11 +15,11 @@
       <div class="card browser-card">
         <span class="browser-card__icon"><app-icon name="bell"></app-icon></span>
         <div class="browser-card__text">
-          <strong>Avisos en este dispositivo</strong>
+          <strong>Notificaciones aunque la app esté cerrada</strong>
           <small>
             @if (notifications.browserBlocked) { El navegador los tiene bloqueados. Actívalos desde la configuración del sitio (ícono del candado junto a la dirección). }
-            @else if (browserEnabled) { Activos: te avisamos aunque estés en otra pestaña o ventana. }
-            @else { Recibe un aviso del sistema cuando cambie el estado de tus reportes, aunque estés en otra pestaña. }
+            @else if (browserEnabled) { Activas en este dispositivo, incluso con ConectaRD cerrada. }
+            @else { Recibe avisos del sistema cuando cambie el estado de tus reportes, aunque cierres ConectaRD. }
           </small>
         </div>
         <label class="switch" [attr.title]="browserEnabled ? 'Desactivar' : 'Activar'">
