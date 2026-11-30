@@ -3,8 +3,8 @@
     <header class="guest-bar">
       <a routerLink="/landing" aria-label="ConectaRD, inicio"><app-logo [size]="30"></app-logo></a>
       <div class="guest-bar__actions">
-        <a class="btn btn--ghost btn--sm" routerLink="/auth/login">Iniciar sesión</a>
-        <a class="btn btn--primary btn--sm" routerLink="/auth/register">Únete</a>
+        <a class="btn btn--ghost btn--sm" routerLink="/auth/login">{{ 'rf56.guest.login' | t }}</a>
+        <a class="btn btn--primary btn--sm" routerLink="/auth/register">{{ 'rf56.guest.join' | t }}</a>
       </div>
     </header>
   }
@@ -30,7 +30,7 @@
         <label class="rank-province">
           <app-icon name="map"></app-icon>
           <select [value]="province" (change)="setProvince($any($event.target).value)" aria-label="Provincia">
-            <option value="">Todo el país</option>
+            <option value="">{{ 'rf56.events.country' | t }}</option>
             @for (item of provinces; track item) { <option [value]="item">{{ item }}</option> }
           </select>
         </label>
@@ -42,12 +42,12 @@
     <div class="rank-layout">
       <section class="rank-main">
         @if (loading) {
-          <div class="page-state"><span class="spinner"></span><p>Cargando ranking…</p></div>
+          <div class="page-state"><span class="spinner"></span><p>{{ 'rf56.ranking.loading' | t }}</p></div>
         } @else if (!rows.length) {
           <div class="card result">
             <span class="result__icon"><app-icon name="trophy"></app-icon></span>
             <h2>{{ 'rf56.ranking.empty' | t }}</h2>
-            <p class="muted">Reporta, apoya y participa en jornadas para aparecer aquí.</p>
+            <p class="muted">{{ 'rf56.ranking.emptyHint' | t }}</p>
           </div>
         } @else {
           <!-- Podio -->
@@ -86,15 +86,15 @@
 
       <aside class="rank-side">
         <div class="card">
-          <h2 class="card__title"><app-icon name="sparkles"></app-icon> Cómo se ganan puntos</h2>
+          <h2 class="card__title"><app-icon name="sparkles"></app-icon> {{ 'rf56.ranking.rulesTitle' | t }}</h2>
           <ul class="rules">
             @for (rule of rules; track rule.action) { <li><span>{{ rule.label }}</span><b>+{{ rule.points }}</b></li> }
           </ul>
-          <p class="muted small">Cada cosa da puntos una sola vez: apoyar y quitar el apoyo no suma, y comentar varias veces en el mismo reporte cuenta una.</p>
+          <p class="muted small">{{ 'rf56.ranking.rulesHint' | t }}</p>
           @if (signedIn) {
-            <a class="btn btn--ghost btn--sm btn--block" routerLink="/perfil" fragment="progreso"><app-icon name="user"></app-icon> Ver mi progreso y medallas</a>
+            <a class="btn btn--ghost btn--sm btn--block" routerLink="/perfil" fragment="progreso"><app-icon name="user"></app-icon> {{ 'rf56.ranking.progress' | t }}</a>
           } @else {
-            <a class="btn btn--primary btn--sm btn--block" routerLink="/auth/register">Únete y empieza a sumar</a>
+            <a class="btn btn--primary btn--sm btn--block" routerLink="/auth/register">{{ 'rf56.ranking.join' | t }}</a>
           }
         </div>
       </aside>

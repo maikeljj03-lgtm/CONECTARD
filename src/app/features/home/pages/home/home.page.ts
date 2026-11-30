@@ -71,9 +71,11 @@ export class HomePage implements OnInit, OnDestroy {
   top: RankingRow[] = [];
   unread = 0;
   private unreadSubscription?: Subscription;
+  private loadRequest = 0;
 
   async ngOnInit(): Promise<void> {
     this.location = readSavedLocation();
+    if (this.location) this.tab = 'cercanos';
     this.unreadSubscription = this.notifications.unread$.subscribe((count) => {
       this.unread = count;
       this.changeDetector.markForCheck();
@@ -90,9 +92,12 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   private async loadData(): Promise<void> {
+    const request = ++this.loadRequest;
     try {
-      this.profile = await this.profiles.getMyProfile();
-      const province = this.profile.province;
+      const profile = await this.profiles.getMyProfile();
+      if (request !== this.loadRequest) return;
+      this.profile = profile;
+      const province = profile.province;
       const [reports, counts, mine, progress, events, top] = await Promise.allSettled([
         this.reportsService.listPublic({ limit: 150 }),
         this.reportsService.countByStatus(province),
@@ -101,6 +106,7 @@ export class HomePage implements OnInit, OnDestroy {
         this.eventsService.list({ province }),
         this.engagement.leaderboard('mes', 'personas', province, 3),
       ]);
+      if (request !== this.loadRequest) return;
       if (reports.status === 'fulfilled') this.reports = reports.value;
       else this.error = friendlyDataError(reports.reason);
       if (counts.status === 'fulfilled') this.counts = counts.value;
@@ -108,17 +114,18 @@ export class HomePage implements OnInit, OnDestroy {
       if (progress.status === 'fulfilled') this.progress = progress.value;
       if (events.status === 'fulfilled') this.events = events.value.filter((event) => event.status === 'programado').slice(0, 3);
       if (top.status === 'fulfilled') this.top = top.value;
-      // Solo en la primera carga: al volver a la página se respeta la pestaña que eligió la persona.
-      if (this.location && !this.viewEntered) this.tab = 'cercanos';
     } catch (error) {
-      this.error = friendlyDataError(error);
+      if (request === this.loadRequest) this.error = friendlyDataError(error);
     } finally {
-      this.loading = false;
-      this.changeDetector.markForCheck();
+      if (request === this.loadRequest) {
+        this.loading = false;
+        this.changeDetector.markForCheck();
+      }
     }
   }
 
   ngOnDestroy(): void {
+    this.loadRequest++;
     this.unreadSubscription?.unsubscribe();
   }
 

@@ -15,8 +15,8 @@
   padding: 22px 16px 16px;
   background:
     radial-gradient(120% 50% at 0% 0%, rgb(0 178 169 / 18%), transparent 60%),
-    var(--crd-ink);
-  color: rgb(255 255 255 / 82%);
+    #13282b;
+  color: #fff;
 }
 
 .console-brand {
@@ -66,8 +66,8 @@
     &:hover { background: rgb(255 255 255 / 7%); color: #fff; }
 
     &.is-active {
-      background: var(--crd-surface);
-      color: var(--crd-ink);
+      background: rgb(255 255 255 / 13%);
+      color: #fff;
       box-shadow: 0 8px 20px rgb(0 0 0 / 25%);
       app-icon { color: var(--crd-teal-text); opacity: 1; }
     }
@@ -87,7 +87,7 @@
 
 .console-nav__group {
   margin: 14px 12px 6px;
-  color: rgb(255 255 255 / 42%);
+  color: rgb(255 255 255 / 66%);
   font-size: 11px;
   font-weight: 750;
   letter-spacing: .8px;
@@ -134,7 +134,7 @@
 }
 
 .console-me__avatar { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 50%; background: var(--crd-teal); color: #fff; }
-.console-me__text { display: grid; flex: 1; min-width: 0; strong { overflow: hidden; color: #fff; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; } small { color: rgb(255 255 255 / 55%); font-size: 12px; } }
+.console-me__text { display: grid; flex: 1; min-width: 0; strong { overflow: hidden; color: #fff; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; } small { color: rgb(255 255 255 / 72%); font-size: 12px; } }
 
 // ---------- Área de trabajo ----------
 .console-main {

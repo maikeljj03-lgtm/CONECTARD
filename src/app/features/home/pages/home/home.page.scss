@@ -124,16 +124,17 @@
     border: 1px solid var(--crd-border);
     border-radius: 999px;
     background: rgb(255 255 255 / 80%);
-    color: var(--crd-ink);
+    // Estos enlaces tienen fondo blanco translúcido incluso en tema oscuro.
+    color: #13282b;
     font-size: 13.5px;
     font-weight: 600;
     text-decoration: none;
     backdrop-filter: blur(6px);
-    app-icon { color: var(--crd-teal-text); }
+    app-icon { color: #006c66; }
     &:hover { border-color: var(--crd-teal-line); }
   }
 
-  .home-hero__place--empty { border-style: dashed; color: var(--crd-text-2); }
+  .home-hero__place--empty { border-style: dashed; color: #405456; }
 
   .home-hero__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
 
@@ -164,7 +165,7 @@
     border: 1px solid rgb(255 255 255 / 70%);
     border-radius: 22px;
     background: rgb(255 255 255 / 68%);
-    color: inherit;
+    color: #13282b;
     text-decoration: none;
     box-shadow: 0 10px 30px rgb(19 40 43 / 8%);
     backdrop-filter: blur(14px) saturate(140%);
@@ -183,20 +184,20 @@
     place-items: center;
 
     svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
-    b { color: var(--crd-ink); font-family: var(--crd-font-display); font-size: 22px; }
+    b { color: #13282b; font-family: var(--crd-font-display); font-size: 22px; }
   }
 
-  .impact__track { fill: none; stroke: var(--crd-surface-3); stroke-width: 6; }
-  .impact__value { fill: none; stroke: var(--crd-teal); stroke-width: 6; stroke-linecap: round; transition: stroke-dasharray 1.2s cubic-bezier(.2, .7, .2, 1); }
+  .impact__track { fill: none; stroke: #dce7e5; stroke-width: 6; }
+  .impact__value { fill: none; stroke: #00766f; stroke-width: 6; stroke-linecap: round; transition: stroke-dasharray 1.2s cubic-bezier(.2, .7, .2, 1); }
 
   .impact__text {
     display: grid;
     flex: 1;
     gap: 1px;
     min-width: 0;
-    small { color: var(--crd-teal-text); font-size: 12px; font-weight: 700; }
-    strong { color: var(--crd-ink); font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
-    em { color: var(--crd-text-3); font-size: 12.5px; font-style: normal; }
+    small { color: #006c66; font-size: 12px; font-weight: 700; }
+    strong { color: #13282b; font-size: 19px; font-weight: 800; letter-spacing: -.3px; }
+    em { color: #405456; font-size: 12.5px; font-style: normal; }
   }
 
   .impact__notes {
@@ -212,7 +213,7 @@
     font-weight: 800;
   }
 
-  .impact__go { flex: none; color: var(--crd-text-3); transition: transform .2s; }
+  .impact__go { flex: none; color: #405456; transition: transform .2s; }
 
   // ---------- Maqueta ----------
   .home-hero__scene { position: relative; min-width: 0; }
@@ -226,7 +227,7 @@
     border: 1px solid rgb(255 255 255 / 80%);
     border-radius: 16px;
     background: rgb(255 255 255 / 82%);
-    color: inherit;
+    color: #13282b;
     font: inherit;
     text-align: left;
     box-shadow: 0 12px 30px rgb(19 40 43 / 12%);
@@ -243,8 +244,8 @@
 
     > i { flex: none; width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 4px color-mix(in srgb, var(--crd-bg) 90%, transparent); }
     span { display: grid; min-width: 0; }
-    small { color: var(--crd-text-3); font-size: 11.5px; font-weight: 650; }
-    strong { overflow: hidden; color: var(--crd-ink); font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
+    small { color: #4e5f61; font-size: 11.5px; font-weight: 650; }
+    strong { overflow: hidden; color: #13282b; font-size: 13.5px; text-overflow: ellipsis; white-space: nowrap; }
     &:hover { border-color: var(--crd-teal-line); }
   }
 
@@ -257,8 +258,8 @@
 
     span { display: grid; justify-items: center; padding: 0 12px; }
     span + span { border-left: 1px solid var(--crd-border); }
-    b { color: var(--crd-ink); font-family: var(--crd-font-display); font-size: 20px; line-height: 1.1; }
-    small { color: var(--crd-text-3); font-size: 11px; font-weight: 650; }
+    b { color: #13282b; font-family: var(--crd-font-display); font-size: 20px; line-height: 1.1; }
+    small { color: #4e5f61; font-size: 11px; font-weight: 650; }
   }
 
   .scene-legend {
@@ -668,7 +669,8 @@
     .impact { max-width: none; }
     .home { width: calc(100% - 28px); padding-top: 16px; }
     .home-hero { padding: 22px 18px 16px; border-radius: 26px; }
-    .home-hero__actions .btn { flex: 1 1 100%; }
+    // Deja libre el espacio de la burbuja del asistente para que no tape los CTA.
+    .home-hero__actions .btn { flex: 1 1 calc(100% - 58px); max-width: calc(100% - 58px); }
     .kpi strong { font-size: 28px; }
     .panel__head { flex-direction: column; }
   }

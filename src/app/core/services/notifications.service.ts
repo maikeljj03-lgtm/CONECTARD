@@ -40,6 +40,10 @@ export class NotificationsService {
 
   /** Deja de escuchar y limpia (al cerrar sesión). */
   async stop(): Promise<void> {
+    // La suscripción push está vinculada a la cuenta que acaba de cerrar sesión.
+    // También hay que limpiar el indicador local: no debe aparecer activa en la
+    // siguiente cuenta aunque este navegador ya no tenga una suscripción.
+    this.setBrowserEnabled(false);
     if (this.pushSupported && await firstValueFrom(this.swPush.subscription)) await this.removePushSubscription().catch(() => undefined);
     const client = await this.auth.supabase();
     if (this.channel) await client.removeChannel(this.channel);
@@ -129,14 +133,18 @@ export class NotificationsService {
         p256dh: this.key(subscription, 'p256dh'), auth: this.key(subscription, 'auth'),
       }, { onConflict: 'endpoint' });
       if (error) throw error;
-      try { localStorage.setItem('conectard.push-enabled', 'on'); } catch { /* Persistencia opcional. */ }
+      this.setBrowserEnabled(true);
       return true;
     } catch { return false; }
   }
 
   disableBrowser(): void {
-    try { localStorage.setItem('conectard.push-enabled', 'off'); } catch { /* Persistencia opcional. */ }
+    this.setBrowserEnabled(false);
     void this.removePushSubscription();
+  }
+
+  private setBrowserEnabled(enabled: boolean): void {
+    try { localStorage.setItem('conectard.push-enabled', enabled ? 'on' : 'off'); } catch { /* Persistencia opcional. */ }
   }
 
   private async doStart(): Promise<void> {

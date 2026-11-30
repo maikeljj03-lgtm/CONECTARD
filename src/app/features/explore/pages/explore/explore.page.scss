@@ -552,6 +552,18 @@
         &.is-active { background: var(--crd-surface); color: var(--crd-ink); }
       }
     }
+
+    .explore--list .explore-toggle--floating { display: none; }
+    .explore--list .explore-toggle--inline {
+      position: static;
+      left: auto;
+      bottom: auto;
+      z-index: auto;
+      width: max-content;
+      margin: 8px auto 12px;
+      transform: none;
+      box-shadow: none;
+    }
   }
 }
 

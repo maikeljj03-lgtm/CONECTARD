@@ -1,5 +1,6 @@
-import { ChangeDetectorRef, Component, inject, OnDestroy, OnInit, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, inject, OnDestroy, OnInit, ViewEncapsulation } from '@angular/core';
 import { FormBuilder, FormGroup, Validators } from '@angular/forms';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { socialProviderLabel, type SocialProvider } from '../../../../core/constants/social-providers';
 import { AuthService, PENDING_LOGIN_EMAIL } from '../../../../core/services/auth.service';
@@ -21,6 +22,7 @@ import { AUTH_MODES, AuthMode, PASSWORD_LABELS, PENDING_SIGNUP_EMAIL, ROLE_OPTIO
 export class AuthPage implements OnInit, OnDestroy {
   private readonly formBuilder = inject(FormBuilder);
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -82,7 +84,7 @@ export class AuthPage implements OnInit, OnDestroy {
       this.refreshView();
     });
 
-    this.route.paramMap.subscribe((params) => {
+    this.route.paramMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       const requestedMode = params.get('mode') as AuthMode | null;
       const nextMode = requestedMode && (AUTH_MODES as readonly string[]).includes(requestedMode)
         ? requestedMode
@@ -120,7 +122,7 @@ export class AuthPage implements OnInit, OnDestroy {
       this.notice = '';
     });
 
-    this.route.queryParamMap.subscribe((params) => {
+    this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((params) => {
       if (this.mode === 'register' && this.applyRoleFromQuery(params.get('rol'))) {
         this.registerStep = 2;
       }

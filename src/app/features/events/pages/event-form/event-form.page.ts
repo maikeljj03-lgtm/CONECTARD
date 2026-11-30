@@ -9,6 +9,7 @@ import { EventsService } from '../../../../core/services/events.service';
 import { ProfileService } from '../../../../core/services/profile.service';
 import { ReportsService } from '../../../../core/services/reports.service';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
+import { validateEventSchedule } from '../../../../core/utils/event-validation';
 
 /** Crear o editar una jornada comunitaria ligada a uno o más reportes (RF-27). */
 @Component({
@@ -167,16 +168,9 @@ export class EventFormPage implements OnInit {
     const value = this.form.getRawValue();
     const starts = new Date(`${value.date}T${value.start}`);
     const ends = new Date(`${value.date}T${value.end}`);
-    if (Number.isNaN(starts.getTime()) || Number.isNaN(ends.getTime())) {
-      this.message = 'La fecha o la hora no son válidas.';
-      return;
-    }
-    if (ends <= starts) {
-      this.message = 'La hora de fin debe ser después de la hora de inicio.';
-      return;
-    }
-    if (!this.isEdit && starts.getTime() < Date.now() - 3_600_000) {
-      this.message = 'La jornada no puede empezar en el pasado.';
+    const scheduleError = validateEventSchedule(starts.getTime(), ends.getTime(), !this.isEdit);
+    if (scheduleError) {
+      this.message = scheduleError;
       return;
     }
     const capacity = value.capacity === '' || value.capacity === null ? null : Number(value.capacity);

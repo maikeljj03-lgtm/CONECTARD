@@ -21,6 +21,11 @@
         </p>
       </header>
 
+      <div class="explore-toggle explore-toggle--inline" role="group" aria-label="Vista de reportes">
+        <button type="button" [class.is-active]="mobileView === 'mapa'" (click)="showMobile('mapa')"><app-icon name="map"></app-icon> Mapa</button>
+        <button type="button" [class.is-active]="mobileView === 'lista'" (click)="showMobile('lista')"><app-icon name="file-text"></app-icon> Lista</button>
+      </div>
+
       <div class="explore-search">
         <app-icon name="search"></app-icon>
         <input type="search" [placeholder]="'rf56.explore.search' | t" [value]="filters.search" (input)="onSearch($any($event.target).value)" [attr.aria-label]="'rf56.explore.search' | t" maxlength="120" />
@@ -173,7 +178,7 @@
     </section>
 
     <!-- Alternar mapa / lista en el teléfono -->
-    <div class="explore-toggle">
+    <div class="explore-toggle explore-toggle--floating" role="group" aria-label="Vista de reportes">
       <button type="button" [class.is-active]="mobileView === 'mapa'" (click)="showMobile('mapa')"><app-icon name="map"></app-icon> Mapa</button>
       <button type="button" [class.is-active]="mobileView === 'lista'" (click)="showMobile('lista')"><app-icon name="file-text"></app-icon> Lista</button>
     </div>

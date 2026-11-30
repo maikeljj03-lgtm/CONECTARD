@@ -24,8 +24,8 @@
         <a class="console-back" routerLink="/inicio"><app-icon name="arrow-left"></app-icon> {{ 'rf56.admin.back' | t }}</a>
         <div class="console-me">
           <span class="console-me__avatar"><app-icon name="shield-check"></app-icon></span>
-          <span class="console-me__text"><strong>{{ myName || 'Administrador' }}</strong><small>Administrador</small></span>
-          <button type="button" (click)="signOut()" title="Cerrar sesión" aria-label="Cerrar sesión"><app-icon name="log-out"></app-icon></button>
+          <span class="console-me__text"><strong>{{ myName || ('rf56.admin.heading' | t) }}</strong><small>{{ 'role.administrator' | t }}</small></span>
+          <button type="button" (click)="signOut()" [title]="'rf56.admin.signOut' | t" [attr.aria-label]="'rf56.admin.signOut' | t"><app-icon name="log-out"></app-icon></button>
         </div>
       </div>
     </aside>

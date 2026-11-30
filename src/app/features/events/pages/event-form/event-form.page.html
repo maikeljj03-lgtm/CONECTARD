@@ -44,7 +44,8 @@
           <div class="field-grid field-grid--3">
             <div class="field">
               <label class="field__label" for="ev-date">Fecha</label>
-              <div class="field__control" [class.is-invalid]="form.controls.date.invalid && form.controls.date.touched"><input id="ev-date" type="date" formControlName="date" [min]="isEdit ? null : today" /></div>
+              <div class="field__control" [class.is-invalid]="form.controls.date.invalid && form.controls.date.touched"><input id="ev-date" type="date" formControlName="date" [min]="isEdit ? null : today" [attr.aria-invalid]="form.controls.date.invalid && form.controls.date.touched" aria-describedby="ev-date-error" /></div>
+              @if (form.controls.date.invalid && form.controls.date.touched) { <small id="ev-date-error" class="field__error"><app-icon name="alert-circle"></app-icon>Elige una fecha para la jornada.</small> }
             </div>
             <div class="field">
               <label class="field__label" for="ev-start">Empieza</label>

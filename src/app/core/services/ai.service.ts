@@ -28,7 +28,7 @@ export class AiError extends Error {
 
 /**
  * Inteligencia artificial de ConectaRD (RF-44 y RF-47). Llama a las funciones de Supabase
- * classify-report-photo usa Claude y assistant-chat usa Gemini, siempre desde funciones
+ * classify-report-photo y assistant-chat usan Claude, siempre desde funciones
  * de Supabase y con sus claves guardadas como secretos del servidor.
  * Si las funciones no están desplegadas o no tienen la clave, la app simplemente no muestra estas ayudas.
  */
