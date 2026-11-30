@@ -63,9 +63,22 @@ export class ProfilePage implements OnInit {
   });
 
   async ngOnInit(): Promise<void> {
+    await this.loadProfile(true);
+  }
+
+  private viewEntered = false;
+
+  /** Ionic deja la página en memoria: al volver a ella se recargan los datos (la primera vez ya cargó ngOnInit). */
+  ionViewWillEnter(): void {
+    // No pisa el formulario si la persona tiene cambios sin guardar.
+    if (this.viewEntered) void this.loadProfile(!this.form.dirty);
+    this.viewEntered = true;
+  }
+
+  private async loadProfile(fillForm: boolean): Promise<void> {
     try {
       this.profile = await this.profiles.getMyProfile();
-      this.fillForm(this.profile);
+      if (fillForm) this.fillForm(this.profile);
       // Lo demás no bloquea la página si aún no se aplicaron sus migraciones.
       const [reports, requests, progress] = await Promise.allSettled([
         this.reports.getMyReports(), this.verification.getMyRequests(), this.engagement.myProgress(),

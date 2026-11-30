@@ -162,6 +162,14 @@ export class ExplorePage implements OnInit, AfterViewInit, OnDestroy {
 
   // ---------- Ciclo de vida ----------
 
+  private viewEntered = false;
+
+  /** Ionic deja la página en memoria: al volver a ella se recargan los datos (la primera vez ya cargó ngOnInit). */
+  ionViewWillEnter(): void {
+    if (this.viewEntered) void this.load();
+    this.viewEntered = true;
+  }
+
   async ngOnInit(): Promise<void> {
     this.signedIn = !!this.auth.getCachedCurrentUser();
     const params = this.route.snapshot.queryParamMap;

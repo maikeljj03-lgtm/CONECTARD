@@ -1,5 +1,5 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateFn, Router, UrlTree } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { consumeReturnUrl } from '../utils/return-url';
 import { requireTrustedDevice } from './device-verification';
@@ -43,4 +43,20 @@ export const sessionGuard: CanActivateFn = async (_route, state) => {
       ? router.createUrlTree(['/auth/login'], { queryParams: { auth_callback: 'failed' } })
       : true;
   }
+};
+
+/**
+ * Para páginas solo de visitantes (la página de inicio pública y el acceso): si ya hay una
+ * sesión completa, manda a la homepage en vez de mostrar el login o la bienvenida pública.
+ * Los regresos de Google o de un enlace de confirmación (?code=...) se resuelven igual que antes.
+ */
+export const guestOnlyGuard: CanActivateFn = async (route, state) => {
+  const auth = inject(AuthService);
+  const router = inject(Router);
+  // sessionGuard siempre devuelve una promesa de true o de una redirección.
+  const result = (await sessionGuard(route, state)) as boolean | UrlTree;
+  if (result !== true) return result;
+  // Los enlaces de confirmación del correo llegan al acceso con ?code=: la página los procesa.
+  if (state.url.includes('code=') || state.url.includes('token_hash=')) return true;
+  return auth.getCachedCurrentUser() ? router.parseUrl(consumeReturnUrl() ?? '/inicio') : true;
 };

@@ -44,6 +44,22 @@ export class MyReportsPage implements OnInit, OnDestroy {
       this.now = new Date();
       this.changeDetector.markForCheck();
     }, 60_000);
+    await this.loadReports();
+  }
+
+  private viewEntered = false;
+
+  /** Ionic deja la página en memoria: al volver a ella se recargan los datos (la primera vez ya cargó ngOnInit). */
+  ionViewWillEnter(): void {
+    if (this.viewEntered) {
+      const saved = (history.state as { saved?: string } | null)?.saved;
+      if (saved) this.feedback = `Guardaste los cambios de “${saved}”.`;
+      void this.loadReports();
+    }
+    this.viewEntered = true;
+  }
+
+  private async loadReports(): Promise<void> {
     try {
       this.reports = await this.reportsService.getMyReports();
       const publicReports = await this.reportsService.listPublicByIds(this.reports.map((report) => report.id)).catch(() => []);

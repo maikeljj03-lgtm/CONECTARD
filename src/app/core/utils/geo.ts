@@ -44,3 +44,31 @@ export function greetingFor(date: Date = new Date()): string {
   if (hour < 19) return 'Buenas tardes';
   return 'Buenas noches';
 }
+
+/**
+ * Ubicación de la persona, rápida primero: usa la red o el Wi-Fi (responde en uno o dos segundos,
+ * también en computadoras sin GPS) y solo si eso falla intenta con el GPS. Antes se pedía siempre alta
+ * precisión con 12 s de espera, y en una computadora la pantalla se quedaba en "Buscando…" todo ese tiempo.
+ */
+export function quickPosition(geolocation: Geolocation = navigator.geolocation): Promise<GeolocationPosition> {
+  const attempt = (options: PositionOptions) =>
+    new Promise<GeolocationPosition>((resolve, reject) => geolocation.getCurrentPosition(resolve, reject, options));
+  return attempt({ enableHighAccuracy: false, timeout: 7000, maximumAge: 5 * 60_000 }).catch((error: GeolocationPositionError) => {
+    // Sin permiso no tiene sentido insistir.
+    if (error?.code === 1) throw error;
+    return attempt({ enableHighAccuracy: true, timeout: 10_000, maximumAge: 0 });
+  });
+}
+
+/** Ubicación con GPS (para afinar en segundo plano una primera ubicación poco precisa). */
+export function precisePosition(geolocation: Geolocation = navigator.geolocation): Promise<GeolocationPosition> {
+  return new Promise((resolve, reject) => geolocation.getCurrentPosition(resolve, reject, { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 }));
+}
+
+/** Mensaje claro según el motivo por el que no se obtuvo la ubicación. */
+export function locationErrorMessage(error: unknown): string {
+  const code = (error as GeolocationPositionError | null)?.code;
+  if (code === 1) return 'Permite el acceso a tu ubicación en el navegador o marca el lugar en el mapa.';
+  if (code === 3) return 'Tu ubicación tardó demasiado. Marca el lugar en el mapa o inténtalo otra vez.';
+  return 'No se pudo obtener tu ubicación. Marca el lugar en el mapa.';
+}

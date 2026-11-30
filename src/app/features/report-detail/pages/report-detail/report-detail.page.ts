@@ -108,6 +108,22 @@ export class ReportDetailPage implements OnInit {
     }
   }
 
+  private viewEntered = false;
+
+  /** Ionic deja la página en memoria: al volver a ella se recargan los datos (la primera vez ya cargó ngOnInit). */
+  ionViewWillEnter(): void {
+    if (this.viewEntered && this.report) void this.refreshReport(this.report.id);
+    this.viewEntered = true;
+  }
+
+  /** Vuelve a leer el reporte (estado, apoyos, comentarios) y sus voluntarios, sin vaciar la página. */
+  private async refreshReport(id: string): Promise<void> {
+    const [report, volunteers] = await Promise.allSettled([this.reportsService.getPublic(id), this.community.listVolunteers(id)]);
+    if (report.status === 'fulfilled' && report.value) this.report = report.value;
+    if (volunteers.status === 'fulfilled') this.volunteers = volunteers.value;
+    this.changeDetector.markForCheck();
+  }
+
   // ---------- RF-58, RF-59, RF-63 ----------
 
   /** Clave de texto del tipo de terreno, o null si no se conoce. */

@@ -245,6 +245,23 @@ export const MESSAGES = {
   'chat.open': ['Abrir el asistente', 'Open the assistant', 'Louvri asistan an'],
   'chat.close': ['Cerrar el asistente', 'Close the assistant', 'Fèmen asistan an'],
   'chat.label': ['Asistente', 'Assistant', 'Asistan'],
+  'chat.title': ['Asistente de ConectaRD', 'ConectaRD assistant', 'Asistan ConectaRD'],
+  'chat.disclaimer': ['Responde con inteligencia artificial y puede equivocarse.', 'Answers with artificial intelligence and can make mistakes.', 'Li reponn ak entèlijans atifisyèl epi li ka fè erè.'],
+  'chat.greeting': [
+    '¡Hola! Te ayudo a reportar, a entender en qué va tu reporte y a participar en tu comunidad. ¿Qué necesitas?',
+    'Hi! I can help you report, follow your report and take part in your community. What do you need?',
+    'Bonjou! Mwen ka ede w rapòte, swiv rapò w la epi patisipe nan kominote w. Kisa ou bezwen?',
+  ],
+  'chat.q1': ['¿Cómo reporto un problema?', 'How do I report a problem?', 'Kijan pou m rapòte yon pwoblèm?'],
+  'chat.q2': ['¿Cómo va mi último reporte?', 'How is my latest report going?', 'Ki kote dènye rapò m nan rive?'],
+  'chat.q3': ['¿Quién atiende mi reporte?', 'Who is handling my report?', 'Kiyès k ap okipe rapò m nan?'],
+  'chat.q4': ['¿Cómo gano puntos y medallas?', 'How do I earn points and badges?', 'Kijan pou m genyen pwen ak meday?'],
+  'chat.placeholder': ['Escribe tu pregunta…', 'Type your question…', 'Ekri kesyon w…'],
+  'chat.send': ['Enviar', 'Send', 'Voye'],
+  'chat.restart': ['Empezar de nuevo', 'Start over', 'Rekòmanse'],
+  'chat.retry': ['Reintentar', 'Try again', 'Eseye ankò'],
+  'chat.typing': ['Escribiendo', 'Typing', 'Ap ekri'],
+  'chat.quota': ['Mensajes que te quedan hoy: {n}.', 'Messages left today: {n}.', 'Mesaj ki rete w jodi a: {n}.'],
 } as const satisfies Record<string, readonly [string, string, string]>;
 
 export type MessageKey = keyof typeof MESSAGES;

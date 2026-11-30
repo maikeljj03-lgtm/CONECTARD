@@ -15,6 +15,7 @@ import type { ProcessedMedia } from '../../../../core/utils/media';
 import { MediaPickerComponent } from '../../../../shared/components/media-picker/media-picker.component';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { normalizeText } from '../../../../core/utils/report-filters';
+import { locationErrorMessage, precisePosition, quickPosition } from '../../../../core/utils/geo';
 
 @Component({
   selector: 'app-new-report',
@@ -47,6 +48,9 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
   private marker?: L.Marker;
   private resizeObserver?: ResizeObserver;
   private addressLookupVersion = 0;
+  /** Para descartar respuestas viejas de "Usar mi ubicación" y no pisar un punto marcado a mano. */
+  private locationRequest = 0;
+  private manualPointVersion = 0;
   private formSubscription?: Subscription;
 
   /** RF-45: reportes parecidos y abiertos a menos de 150 m (para apoyarlos en vez de repetirlos). */
@@ -132,21 +136,36 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
     }
     this.locating = true;
     this.locationHint = '';
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => this.zone.run(() => {
+    const request = ++this.locationRequest;
+    quickPosition()
+      .then(({ coords }) => this.zone.run(() => {
+        if (request !== this.locationRequest) return;
         this.locating = false;
         if (!isInsideDominicanRepublic(coords.latitude, coords.longitude)) {
           this.locationHint = 'Tu ubicación está fuera de República Dominicana. Marca el lugar en el mapa.';
+          this.changeDetector.markForCheck();
           return;
         }
         this.setLocation(coords.latitude, coords.longitude, 16, `Ubicación obtenida con una precisión aproximada de ${Math.round(coords.accuracy)} m.`);
-      }),
-      () => this.zone.run(() => {
+        // Si fue poco precisa (red o Wi-Fi), se afina con el GPS sin hacer esperar; solo si nadie movió el marcador.
+        if (coords.accuracy > 150) {
+          const pointVersion = this.manualPointVersion;
+          precisePosition()
+            .then((precise) => this.zone.run(() => {
+              const better = precise.coords;
+              if (request !== this.locationRequest || pointVersion !== this.manualPointVersion) return;
+              if (better.accuracy >= coords.accuracy || !isInsideDominicanRepublic(better.latitude, better.longitude)) return;
+              this.setLocation(better.latitude, better.longitude, 17, `Ubicación afinada con el GPS: precisión aproximada de ${Math.round(better.accuracy)} m.`);
+            }))
+            .catch(() => undefined);
+        }
+      }))
+      .catch((error: unknown) => this.zone.run(() => {
+        if (request !== this.locationRequest) return;
         this.locating = false;
-        this.locationHint = 'No se pudo obtener tu ubicación. Revisa el permiso del navegador o marca el lugar en el mapa.';
-      }),
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
-    );
+        this.locationHint = locationErrorMessage(error);
+        this.changeDetector.markForCheck();
+      }));
   }
 
   async submit(): Promise<void> {
@@ -419,6 +438,7 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
         this.locationHint = 'Elige un punto dentro de República Dominicana.';
         return;
       }
+      this.manualPointVersion++;
       this.setLocation(event.latlng.lat, event.latlng.lng);
     }));
     this.resizeObserver = new ResizeObserver(frame);
@@ -438,6 +458,7 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
       this.marker.on('dragend', () => this.zone.run(() => {
         const position = this.marker!.getLatLng();
         if (isInsideDominicanRepublic(position.lat, position.lng)) {
+          this.manualPointVersion++;
           this.setLocation(position.lat, position.lng);
         } else {
           this.marker!.setLatLng([

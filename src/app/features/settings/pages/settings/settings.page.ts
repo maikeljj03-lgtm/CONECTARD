@@ -10,6 +10,7 @@ import { PwaService, type InstallState } from '../../../../core/services/pwa.ser
 import { SecurityService, type MfaStatus, type TotpEnrollment } from '../../../../core/services/security.service';
 import { downloadCertificatePdf } from '../../../../core/utils/certificate-pdf';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
+import { locationErrorMessage, quickPosition } from '../../../../core/utils/geo';
 
 interface AlertDraft {
   id: string | null;
@@ -167,20 +168,18 @@ export class SettingsPage implements OnInit, OnDestroy {
       return;
     }
     this.locating = true;
-    navigator.geolocation.getCurrentPosition(
-      ({ coords }) => this.zone.run(() => {
+    quickPosition()
+      .then(({ coords }) => this.zone.run(() => {
         this.locating = false;
         if (isInsideDominicanRepublic(coords.latitude, coords.longitude)) this.setPoint(coords.latitude, coords.longitude, true);
         else this.alertsError = t('alerts.pick');
         this.changeDetector.markForCheck();
-      }),
-      () => this.zone.run(() => {
+      }))
+      .catch((error: unknown) => this.zone.run(() => {
         this.locating = false;
-        this.alertsError = t('alerts.pick');
+        this.alertsError = locationErrorMessage(error);
         this.changeDetector.markForCheck();
-      }),
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 },
-    );
+      }));
   }
 
   async saveAlert(): Promise<void> {

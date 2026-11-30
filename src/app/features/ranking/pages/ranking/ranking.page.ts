@@ -71,6 +71,14 @@ export class RankingPage implements OnInit {
     await this.load();
   }
 
+  private viewEntered = false;
+
+  /** Ionic deja la página en memoria: al volver a ella se recargan los datos (la primera vez ya cargó ngOnInit). */
+  ionViewWillEnter(): void {
+    if (this.viewEntered) void this.load();
+    this.viewEntered = true;
+  }
+
   private async load(): Promise<void> {
     this.loading = true;
     this.error = '';

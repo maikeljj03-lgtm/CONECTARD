@@ -60,6 +60,14 @@ export class ManageReportsPage implements OnInit {
   /** Reporte en la vista previa (historial y antes/después). */
   preview: PublicReport | null = null;
 
+  private viewEntered = false;
+
+  /** Ionic deja la página en memoria: al volver a ella se recargan los datos (la primera vez ya cargó ngOnInit). */
+  ionViewWillEnter(): void {
+    if (this.viewEntered && this.profile) void this.load();
+    this.viewEntered = true;
+  }
+
   async ngOnInit(): Promise<void> {
     try {
       this.profile = await this.profiles.getMyProfile();

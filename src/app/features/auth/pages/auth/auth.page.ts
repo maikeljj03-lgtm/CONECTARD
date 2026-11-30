@@ -265,9 +265,17 @@ export class AuthPage implements OnInit, OnDestroy {
         this.notice = 'Ese correo ya tiene una cuenta. Inicia sesión con el método que usaste al crearla; si fue una red social, usa ese mismo botón.';
         return;
       }
-      // El registro no pide código: la cuenta queda creada y se pasa al login.
+      // Si Supabase exige confirmar el correo ("Confirm email" activado), el registro vuelve sin sesión:
+      // la persona debe abrir el enlace que le llegó antes de poder entrar. Se le muestra esa pantalla.
+      if (!data.session && !data.user?.email_confirmed_at) {
+        await this.resumeSignupVerification(email);
+        this.notice = this.signupOtpEnabled
+          ? `Te enviamos un código a ${email}. Escríbelo aquí para activar tu cuenta.`
+          : `Te enviamos un enlace a ${email}. Ábrelo para activar tu cuenta y luego inicia sesión.`;
+        return;
+      }
+      // Sin confirmación obligatoria: la cuenta ya está lista y se pasa al login.
       // El correo se confirma con el código del primer inicio de sesión en el dispositivo.
-      // (Requiere "Confirm email" desactivado en Supabase y NEXT_PUBLIC_SUPABASE_SIGNUP_OTP=false.)
       this.registeredEmail = email;
       if (data.session) await this.auth.signOut('local');
       await this.router.navigateByUrl('/auth/login', { replaceUrl: true });

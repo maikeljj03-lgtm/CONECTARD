@@ -1,10 +1,8 @@
 import { AfterViewInit, Component, ElementRef, inject, NgZone, OnDestroy, OnInit, ViewChild, ViewEncapsulation } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import type { User } from '@supabase/supabase-js';
 import { IonContent } from '@ionic/angular';
 import { REPORT_CATEGORIES } from '../../../../core/constants/catalogs';
 import type { PublicReport } from '../../../../core/models/report.model';
-import { AuthService } from '../../../../core/services/auth.service';
 import { ReportsService } from '../../../../core/services/reports.service';
 import { FAQS, LANDING_CATEGORIES, LIFECYCLE, NAV_ITEMS, ROLES, SECTION_IDS, STATUS_COLORS } from '../../landing.content';
 
@@ -21,7 +19,6 @@ import { FAQS, LANDING_CATEGORIES, LIFECYCLE, NAV_ITEMS, ROLES, SECTION_IDS, STA
   standalone: false,
 })
 export class LandingPage implements OnInit, AfterViewInit, OnDestroy {
-  private readonly auth = inject(AuthService);
   private readonly reportsService = inject(ReportsService);
   private readonly router = inject(Router);
   private readonly route = inject(ActivatedRoute);
@@ -30,11 +27,9 @@ export class LandingPage implements OnInit, AfterViewInit, OnDestroy {
 
   @ViewChild(IonContent) private ionContent?: IonContent;
 
-  user: User | null = null;
   activeSection = 'inicio';
   scrolled = false;
   menuOpen = false;
-  toast = '';
   /** Reportes públicos reales para la maqueta 3D. */
   sceneReports: PublicReport[] = [];
   sceneLoaded = false;
@@ -44,7 +39,6 @@ export class LandingPage implements OnInit, AfterViewInit, OnDestroy {
 
   private sectionObserver?: IntersectionObserver;
   private revealObserver?: IntersectionObserver;
-  private toastTimer?: ReturnType<typeof setTimeout>;
 
   readonly navItems = NAV_ITEMS;
   readonly categories = LANDING_CATEGORIES;
@@ -52,19 +46,7 @@ export class LandingPage implements OnInit, AfterViewInit, OnDestroy {
   readonly roles = ROLES;
   readonly faqs = FAQS;
 
-  get displayName(): string {
-    const name = this.user?.user_metadata?.['full_name'];
-    return typeof name === 'string' && name.trim() ? name.trim().split(/\s+/)[0] : 'Vecino/a';
-  }
-
-  get initials(): string {
-    const name = this.user?.user_metadata?.['full_name'];
-    const source = typeof name === 'string' && name.trim() ? name.trim() : (this.user?.email ?? '?');
-    return source.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
-  }
-
   ngOnInit(): void {
-    this.user = this.auth.getCachedCurrentUser();
     void this.reportsService.listPublic({ limit: 60 })
       .then((reports) => (this.sceneReports = reports.filter((report) => report.status !== 'rechazado')))
       .catch(() => (this.sceneReports = []))
@@ -83,23 +65,11 @@ export class LandingPage implements OnInit, AfterViewInit, OnDestroy {
   ngOnDestroy(): void {
     this.sectionObserver?.disconnect();
     this.revealObserver?.disconnect();
-    if (this.toastTimer) clearTimeout(this.toastTimer);
   }
 
-  // ---------- Sesión ----------
-  async signOut(): Promise<void> {
-    this.menuOpen = false;
-    const { error } = await this.auth.signOut();
-    if (error) {
-      this.showToast('No se pudo cerrar la sesión. Inténtalo de nuevo.');
-      return;
-    }
-    this.user = null;
-    this.showToast('Cerraste sesión. ¡Vuelve pronto!');
-  }
-
+  // Esta página es solo para visitantes (con sesión se va a la homepage): reportar pide crear la cuenta.
   startReport(): void {
-    void this.router.navigateByUrl(this.user ? '/reportes/nuevo' : '/auth/register');
+    void this.router.navigateByUrl('/auth/register');
   }
 
   /** Las categorías llevan a Explorar con ese filtro aplicado. */
@@ -188,11 +158,5 @@ export class LandingPage implements OnInit, AfterViewInit, OnDestroy {
     }, { rootMargin: '0px 0px -8% 0px', threshold: .12 });
     root.querySelectorAll('[data-reveal]').forEach((element) => this.revealObserver?.observe(element));
     this.scheduleRevealCheck();
-  }
-
-  private showToast(message: string): void {
-    this.toast = message;
-    if (this.toastTimer) clearTimeout(this.toastTimer);
-    this.toastTimer = setTimeout(() => (this.toast = ''), 4200);
   }
 }

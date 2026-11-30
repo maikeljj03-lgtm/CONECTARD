@@ -9,27 +9,14 @@
           <a class="site-nav__link" [class.is-active]="activeSection === item.id" [href]="'#' + item.id" (click)="navigateTo($event, item.id)">{{ item.label }}</a>
         }
         <div class="site-nav__mobile-actions">
-          @if (user) {
-            <a class="btn btn--primary" routerLink="/inicio"><app-icon name="home"></app-icon> Mi inicio</a>
-            <button type="button" class="btn btn--ghost" (click)="signOut()"><app-icon name="log-out"></app-icon> Cerrar sesión</button>
-          } @else {
-            <a class="btn btn--ghost" routerLink="/auth/login">Iniciar sesión</a>
-            <a class="btn btn--primary" routerLink="/auth/register">Únete</a>
-          }
+          <a class="btn btn--ghost" routerLink="/auth/login">Iniciar sesión</a>
+          <a class="btn btn--primary" routerLink="/auth/register">Únete</a>
         </div>
       </nav>
 
       <div class="site-header__actions">
-        @if (user) {
-          <a class="user-chip" routerLink="/inicio" title="Ir a mi inicio">
-            <span class="user-chip__avatar">{{ initials }}</span>
-            <span class="user-chip__name">Mi inicio</span>
-          </a>
-          <button type="button" class="icon-button" (click)="signOut()" aria-label="Cerrar sesión" title="Cerrar sesión"><app-icon name="log-out"></app-icon></button>
-        } @else {
-          <a class="header-link" routerLink="/auth/login">Iniciar sesión</a>
-          <a class="btn btn--primary btn--sm" routerLink="/auth/register">Únete gratis</a>
-        }
+        <a class="header-link" routerLink="/auth/login">Iniciar sesión</a>
+        <a class="btn btn--primary btn--sm" routerLink="/auth/register">Únete gratis</a>
         <button type="button" class="icon-button menu-toggle" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen" aria-label="Abrir menú"><app-icon [name]="menuOpen ? 'x' : 'menu'"></app-icon></button>
       </div>
     </div>
@@ -190,9 +177,7 @@
           </ul>
           <div class="live-map__actions">
             <a class="btn btn--primary btn--lg" routerLink="/explorar"><app-icon name="map"></app-icon> Abrir el mapa completo</a>
-            @if (!user) {
-              <a class="btn btn--ghost btn--lg" routerLink="/auth/register">Reportar en mi zona</a>
-            }
+            <a class="btn btn--ghost btn--lg" routerLink="/auth/register">Reportar en mi zona</a>
           </div>
         </div>
 
@@ -225,9 +210,7 @@
                   <li><app-icon name="check"></app-icon>{{ point }}</li>
                 }
               </ul>
-              @if (!user) {
-                <a class="role__cta" routerLink="/auth/register" [queryParams]="{ rol: role.slug }">{{ role.cta }} <app-icon name="arrow-right"></app-icon></a>
-              }
+              <a class="role__cta" routerLink="/auth/register" [queryParams]="{ rol: role.slug }">{{ role.cta }} <app-icon name="arrow-right"></app-icon></a>
             </article>
           }
         </div>
@@ -326,12 +309,8 @@
           <h2 id="cta-title">Tu comunidad empieza contigo.</h2>
           <p>Únete a los vecinos, voluntarios e instituciones que quieren resolver lo que pasa en sus barrios.</p>
           <div class="cta__actions">
-            @if (user) {
-              <button type="button" class="btn btn--ink btn--lg" (click)="startReport()"><app-icon name="camera"></app-icon> Reportar un problema</button>
-            } @else {
-              <a class="btn btn--ink btn--lg" routerLink="/auth/register">Crear mi cuenta gratis <app-icon name="arrow-right"></app-icon></a>
-              <a class="btn btn--light btn--lg" routerLink="/auth/login">Ya tengo cuenta</a>
-            }
+            <a class="btn btn--ink btn--lg" routerLink="/auth/register">Crear mi cuenta gratis <app-icon name="arrow-right"></app-icon></a>
+            <a class="btn btn--light btn--lg" routerLink="/auth/login">Ya tengo cuenta</a>
           </div>
           <app-skyline class="cta__skyline"></app-skyline>
         </div>
@@ -373,8 +352,5 @@
     </div>
   </footer>
 
-  @if (toast) {
-    <div class="toast" slot="fixed" role="status" aria-live="polite"><app-icon name="sparkles"></app-icon><span>{{ toast }}</span></div>
-  }
   <app-report-preview slot="fixed" [report]="selected" (closed)="selected = null" (showOnMap)="showOnMap($event)"></app-report-preview>
 </ion-content>

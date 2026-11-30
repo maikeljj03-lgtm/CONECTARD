@@ -78,6 +78,18 @@ export class HomePage implements OnInit, OnDestroy {
       this.unread = count;
       this.changeDetector.markForCheck();
     });
+    await this.loadData();
+  }
+
+  private viewEntered = false;
+
+  /** Ionic deja la página en memoria: al volver a ella se recargan los datos (la primera vez ya cargó ngOnInit). */
+  ionViewWillEnter(): void {
+    if (this.viewEntered) void this.loadData();
+    this.viewEntered = true;
+  }
+
+  private async loadData(): Promise<void> {
     try {
       this.profile = await this.profiles.getMyProfile();
       const province = this.profile.province;
@@ -96,7 +108,8 @@ export class HomePage implements OnInit, OnDestroy {
       if (progress.status === 'fulfilled') this.progress = progress.value;
       if (events.status === 'fulfilled') this.events = events.value.filter((event) => event.status === 'programado').slice(0, 3);
       if (top.status === 'fulfilled') this.top = top.value;
-      if (this.location) this.tab = 'cercanos';
+      // Solo en la primera carga: al volver a la página se respeta la pestaña que eligió la persona.
+      if (this.location && !this.viewEntered) this.tab = 'cercanos';
     } catch (error) {
       this.error = friendlyDataError(error);
     } finally {

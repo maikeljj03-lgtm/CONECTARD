@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, HostListener, NgZone, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
+import { t } from '../../../core/i18n/i18n';
 import { AiError, AiService, type ChatTurn } from '../../../core/services/ai.service';
 import { AuthService } from '../../../core/services/auth.service';
 
@@ -61,12 +62,7 @@ export class AssistantChatComponent implements OnInit, OnDestroy {
   @ViewChild('input') private input?: ElementRef<HTMLTextAreaElement>;
   @ViewChild('log') private log?: ElementRef<HTMLElement>;
 
-  readonly suggestions = [
-    '¿Cómo reporto un problema?',
-    '¿Cómo va mi último reporte?',
-    '¿Quién atiende mi reporte?',
-    '¿Cómo gano puntos y medallas?',
-  ];
+  readonly suggestions = [t('chat.q1'), t('chat.q2'), t('chat.q3'), t('chat.q4')];
 
   visible = false;
   /** Hay sesión iniciada (el botón solo se muestra con sesión y fuera de las pantallas de acceso). */
