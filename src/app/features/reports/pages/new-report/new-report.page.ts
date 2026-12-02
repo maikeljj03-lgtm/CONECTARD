@@ -10,12 +10,15 @@ import { CommunityService } from '../../../../core/services/community.service';
 import { ProfileService } from '../../../../core/services/profile.service';
 import { ReportMediaService } from '../../../../core/services/report-media.service';
 import { ReportsService } from '../../../../core/services/reports.service';
+import { ReportDraftService, type OfflineReportDraft } from '../../../../core/services/report-draft.service';
 import { ReverseGeocodingService } from '../../../../core/services/reverse-geocoding.service';
+import { AuthService } from '../../../../core/services/auth.service';
 import type { ProcessedMedia } from '../../../../core/utils/media';
 import { MediaPickerComponent } from '../../../../shared/components/media-picker/media-picker.component';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { normalizeText } from '../../../../core/utils/report-filters';
 import { locationErrorMessage, precisePosition, quickPosition } from '../../../../core/utils/geo';
+import { t } from '../../../../core/i18n/i18n';
 
 @Component({
   selector: 'app-new-report',
@@ -25,6 +28,8 @@ import { locationErrorMessage, precisePosition, quickPosition } from '../../../.
 export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
   private readonly formBuilder = inject(FormBuilder);
   private readonly reports = inject(ReportsService);
+  private readonly reportDrafts = inject(ReportDraftService);
+  private readonly auth = inject(AuthService);
   private readonly reverseGeocoding = inject(ReverseGeocodingService);
   private readonly mediaService = inject(ReportMediaService);
   private readonly profiles = inject(ProfileService);
@@ -52,6 +57,10 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
   private locationRequest = 0;
   private manualPointVersion = 0;
   private formSubscription?: Subscription;
+  private draftSubscription?: Subscription;
+  private draftOwnerId: string | null = null;
+  private restoringDraft = false;
+  draftStatus = '';
 
   /** RF-45: reportes parecidos y abiertos a menos de 150 m (para apoyarlos en vez de repetirlos). */
   similar: SimilarReport[] = [];
@@ -95,23 +104,31 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
   async ngOnInit(): Promise<void> {
     // Al cambiar el lugar, la categoría o el título, se buscan reportes parecidos cerca (RF-45).
     this.formSubscription = this.form.valueChanges.pipe(debounceTime(700)).subscribe(() => void this.checkSimilar());
+    this.draftSubscription = this.form.valueChanges.pipe(debounceTime(900)).subscribe(() => void this.saveDraft());
+    this.draftOwnerId = (await this.auth.getCurrentUser())?.id ?? null;
+    const draft = this.draftOwnerId ? await this.reportDrafts.load(this.draftOwnerId).catch(() => null) : null;
+    if (draft) this.restoreDraft(draft);
     try {
       const profile = await this.profiles.getMyProfile();
       this.authorName = profile.full_name || 'Tu nombre';
       // Rellena la zona con la del perfil para ahorrar pasos.
-      this.form.patchValue({ province: profile.province ?? '', municipality: profile.municipality ?? '', sector: profile.sector ?? '' });
+      if (!draft) this.form.patchValue({ province: profile.province ?? '', municipality: profile.municipality ?? '', sector: profile.sector ?? '' });
     } catch {
       this.authorName = 'Tu nombre';
     }
+    if (draft) void this.checkSimilar();
     this.changeDetector.markForCheck();
   }
 
   ngAfterViewInit(): void {
     this.initMap();
+    if (this.media.length) this.mediaPicker?.restore(this.media);
   }
 
   ngOnDestroy(): void {
     this.formSubscription?.unsubscribe();
+    this.draftSubscription?.unsubscribe();
+    void this.saveDraft();
     this.resizeObserver?.disconnect();
     this.map?.remove();
   }
@@ -194,6 +211,7 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
         sector: value.sector,
         is_anonymous: value.is_anonymous,
       });
+      await this.clearDraft();
       this.similarVersion++;
       this.similar = [];
       // Las fotos se suben después de crear el reporte: se guardan en la carpeta de ese reporte.
@@ -238,6 +256,7 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   startAnother(): void {
+    this.restoringDraft = true;
     this.addressLookupVersion++;
     this.locationHint = '';
     this.created = null;
@@ -249,7 +268,9 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
     this.similar = [];
     this.similarKey = '';
     this.mediaPicker?.clear();
-    this.form.reset({ ...this.form.getRawValue(), title: '', description: '', category: '', latitude: null, longitude: null, address: '', is_anonymous: false });
+    this.form.reset({ ...this.form.getRawValue(), title: '', description: '', category: '', latitude: null, longitude: null, address: '', is_anonymous: false }, { emitEvent: false });
+    this.restoringDraft = false;
+    void this.clearDraft();
     this.marker?.remove();
     this.marker = undefined;
     this.changeDetector.markForCheck();
@@ -259,7 +280,44 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
   /** Fotos listas: se guardan y, si cambió la primera foto, se pide la sugerencia de categoría (RF-44). */
   onMediaReady(items: ProcessedMedia[]): void {
     this.media = items;
+    void this.saveDraft();
     void this.suggestFromFirstPhoto();
+  }
+
+  private restoreDraft(draft: OfflineReportDraft): void {
+    if (draft.ownerId !== this.draftOwnerId) return;
+    this.restoringDraft = true;
+    this.form.patchValue(draft.values, { emitEvent: false });
+    this.media = draft.media ?? [];
+    this.restoringDraft = false;
+    this.draftStatus = t('new.draftRestored');
+  }
+
+  private async saveDraft(): Promise<void> {
+    const ownerId = this.draftOwnerId;
+    if (!ownerId || this.restoringDraft || this.created) return;
+    const values = this.form.getRawValue();
+    const hasContent = !!(
+      values.title.trim() || values.description.trim() || values.category || values.latitude !== null ||
+      values.longitude !== null || values.address.trim() || this.media.length
+    );
+    if (!hasContent) {
+      await this.reportDrafts.clear(ownerId).catch(() => undefined);
+      this.draftStatus = '';
+      return;
+    }
+    try {
+      await this.reportDrafts.save({ ownerId, savedAt: new Date().toISOString(), values, media: this.media });
+      this.draftStatus = t('new.draftSaved');
+    } catch {
+      this.draftStatus = t('new.draftFailed');
+    }
+    this.changeDetector.markForCheck();
+  }
+
+  private async clearDraft(): Promise<void> {
+    if (this.draftOwnerId) await this.reportDrafts.clear(this.draftOwnerId).catch(() => undefined);
+    this.draftStatus = '';
   }
 
   /** Usa la categoría sugerida y, si se pide, el título sugerido (solo si el título está vacío). */

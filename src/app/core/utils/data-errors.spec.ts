@@ -19,4 +19,10 @@ describe('Mensajes de error de Supabase', () => {
   it('avisa cuando falta aplicar una migración', () => {
     expect(friendlyDataError({ code: '42703', message: 'column public_reports.search_key does not exist' })).toContain('Falta aplicar una migración');
   });
+
+  it('indica la migración específica si falta el guardado transaccional de jornadas', () => {
+    const message = friendlyDataError({ code: 'PGRST202', message: 'Could not find the function public.save_community_event(target_event, event_data, target_report_ids) in the schema cache' });
+    expect(message).toContain('20261125000000_atomic_event_save.sql');
+    expect(message).toContain('SQL Editor');
+  });
 });

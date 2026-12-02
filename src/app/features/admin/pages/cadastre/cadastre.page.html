@@ -1,9 +1,9 @@
 @if (summary) {
-  <section class="cad-stats" aria-label="Catastro cargado">
-    <article><strong>{{ summary.zones | number }}</strong><span>zonas cargadas</span></article>
-    <article><strong>{{ summary.by_kind.publico ?? 0 }}</strong><span>públicas</span></article>
-    <article><strong>{{ summary.by_kind.privado ?? 0 }}</strong><span>privadas</span></article>
-    <article><strong>{{ summary.by_kind.protegido ?? 0 }}</strong><span>áreas protegidas</span></article>
+  <section class="cad-stats" [attr.aria-label]="'rf56.cadastre.loaded' | t">
+    <article><strong>{{ summary.zones | number }}</strong><span>{{ 'rf56.cadastre.zones' | t }}</span></article>
+    <article><strong>{{ summary.by_kind.publico ?? 0 }}</strong><span>{{ 'rf56.cadastre.public' | t }}</span></article>
+    <article><strong>{{ summary.by_kind.privado ?? 0 }}</strong><span>{{ 'rf56.cadastre.private' | t }}</span></article>
+    <article><strong>{{ summary.by_kind.protegido ?? 0 }}</strong><span>{{ 'rf56.cadastre.protected' | t }}</span></article>
   </section>
   <p class="muted small">
     Reportes por terreno: {{ summary.reports_by_land.publico ?? 0 }} públicos · {{ summary.reports_by_land.privado ?? 0 }} privados ·
@@ -15,22 +15,30 @@
 }
 
 <section class="cad-import">
-  <h2><app-icon name="layers"></app-icon> Importar zonas oficiales</h2>
-  <p>Sube un archivo <strong>GeoJSON</strong> (FeatureCollection) con polígonos o multipolígonos. Cada zona necesita en sus propiedades el <code>tipo</code> (público, privado o protegido) y, si lo tiene, el <code>nombre</code>. Las zonas sin tipo, fuera del país o que no sean polígonos se omiten. Los datos deben venir de una fuente oficial (por ejemplo, la Dirección General del Catastro Nacional o el Ministerio de Medio Ambiente).</p>
+  <h2><app-icon name="layers"></app-icon> {{ 'rf56.cadastre.importTitle' | t }}</h2>
+  <div class="cad-official" role="note">
+    <strong>{{ 'rf56.cadastre.officialTitle' | t }}</strong>
+    <p>{{ 'rf56.cadastre.officialNote' | t }}</p>
+    <a class="btn btn--ghost btn--sm" href="https://servicios.ri.gob.do/ConsultaGeografica" target="_blank" rel="noopener noreferrer">
+      <app-icon name="external-link"></app-icon> {{ 'rf56.cadastre.openLookup' | t }}
+    </a>
+    <a class="link-button" href="https://www.catastro.gob.do/" target="_blank" rel="noopener noreferrer">{{ 'rf56.cadastre.dgcn' | t }}</a>
+  </div>
+  <p>{{ 'rf56.cadastre.importHelp' | t }}</p>
   <label class="cad-file">
     <input type="file" accept=".geojson,.json,application/geo+json,application/json" (change)="onFile($event)" />
     <app-icon name="download"></app-icon>
-    <span>{{ fileName ? fileName + ' · ' + featureCount + ' zonas' : 'Elegir archivo GeoJSON' }}</span>
+    <span>{{ fileName ? fileName + ' · ' + featureCount + ' ' + ('rf56.cadastre.zones' | t) : ('rf56.cadastre.chooseFile' | t) }}</span>
   </label>
-  <label class="cad-field">Fuente de los datos<input [value]="source" (input)="source = $any($event.target).value" maxlength="160" placeholder="Ej. Catastro Nacional, 2027" /></label>
-  <label class="check"><input type="checkbox" [checked]="replace" (change)="replace = $any($event.target).checked" /> Reemplazar todas las zonas cargadas antes (si no, se agregan)</label>
+  <label class="cad-field">{{ 'rf56.cadastre.source' | t }}<input [value]="source" (input)="source = $any($event.target).value" maxlength="160" [placeholder]="'rf56.cadastre.sourcePlaceholder' | t" /></label>
+  <label class="check"><input type="checkbox" [checked]="replace" (change)="replace = $any($event.target).checked" /> {{ 'rf56.cadastre.replace' | t }}</label>
   @if (error) { <div class="alert alert--error" role="alert"><app-icon name="alert-circle"></app-icon><span>{{ error }}</span></div> }
   @if (result) {
     <div class="alert alert--success" role="status"><app-icon name="check-circle"></app-icon>
-      <span>Se importaron {{ result.imported }} zonas ({{ result.skipped }} omitidas). Ahora hay {{ result.total }} en total y se actualizó el terreno de {{ result.reports_updated }} reportes.</span>
+      <span>{{ 'rf56.cadastre.imported' | t: { imported: result.imported, skipped: result.skipped, total: result.total, updated: result.reports_updated } }}</span>
     </div>
   }
   <button type="button" class="btn btn--primary btn--sm" (click)="import()" [disabled]="importing || !featureCount">
-    @if (importing) { <span class="spinner spinner--sm"></span> } Importar
+    @if (importing) { <span class="spinner spinner--sm"></span> } {{ 'rf56.cadastre.import' | t }}
   </button>
 </section>

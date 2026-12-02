@@ -7,9 +7,14 @@
 # Configuración (una sola vez), en GitHub → Settings → Secrets and variables → Actions:
 #   SUPABASE_DB_URL     Cadena de conexión de Supabase (Project Settings → Database → Connection string,
 #                       modo "Session pooler"), con la contraseña de la base de datos.
+#   SUPABASE_URL        URL del proyecto, por ejemplo https://<ref>.supabase.co.
+#   SUPABASE_SERVICE_ROLE_KEY Clave service_role (Project Settings → API); permite leer buckets privados.
 #   BACKUP_PASSPHRASE   Frase larga para cifrar la copia. Guárdala en un lugar seguro: sin ella no se restaura.
 #
-# Restaurar: descarga el artefacto y ejecuta
+# Restaurar: primero restablece la base de datos como abajo, extrae el segundo archivo y luego
+# ejecuta `node scripts/restore-supabase-storage.mjs <carpeta-extraida>` con SUPABASE_URL y
+# SUPABASE_SERVICE_ROLE_KEY configurados. La restauración reemplaza objetos con la misma ruta.
+# Para la base de datos, descarga el artefacto y ejecuta
 #   gpg --decrypt conectard-AAAA-MM-DD.dump.gpg > conectard.dump
 #   pg_restore --no-owner --no-privileges --dbname "<cadena de conexión>" conectard.dump
 name: Copia de seguridad
@@ -32,12 +37,14 @@ jobs:
     timeout-minutes: 30
     env:
       SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
       BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
     steps:
       - name: Comprobar la configuración
         run: |
-          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
-            echo "::error::Faltan los secretos SUPABASE_DB_URL o BACKUP_PASSPHRASE (ver el comentario al inicio de este archivo)."
+          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SERVICE_ROLE_KEY" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
+            echo "::error::Falta uno de estos secretos: SUPABASE_DB_URL, SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY o BACKUP_PASSPHRASE (ver el comentario al inicio de este archivo)."
             exit 1
           fi
           if [ ${#BACKUP_PASSPHRASE} -lt 16 ]; then
@@ -71,10 +78,21 @@ jobs:
             --symmetric --cipher-algo AES256 --output "$FILE.gpg" "$FILE"
           shred -u "$FILE"
 
+      - name: Copiar los archivos de Storage
+        run: |
+          node scripts/backup-supabase-storage.mjs storage-backup
+          tar -czf "$FILE-storage.tar.gz" -C storage-backup .
+          gpg --batch --yes --pinentry-mode loopback --passphrase "$BACKUP_PASSPHRASE" \
+            --symmetric --cipher-algo AES256 --output "$FILE-storage.tar.gz.gpg" "$FILE-storage.tar.gz"
+          shred -u "$FILE-storage.tar.gz"
+          rm -rf storage-backup
+
       - name: Guardar la copia (30 días)
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.FILE }}
-          path: ${{ env.FILE }}.gpg
+          path: |
+            ${{ env.FILE }}.gpg
+            ${{ env.FILE }}-storage.tar.gz.gpg
           retention-days: 30
           if-no-files-found: error

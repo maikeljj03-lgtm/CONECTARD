@@ -64,6 +64,17 @@
 
         <section class="card">
           <h2 class="card__title"><span class="step-num">3</span> ¿Dónde?</h2>
+          <div class="event-location-picker">
+            <div class="event-location-picker__intro">
+              <div>
+                <strong>Selecciona el lugar en el mapa</strong>
+                <p class="muted small">Toca el mapa o arrastra el marcador. La provincia, el municipio y el punto de encuentro se completan automáticamente.</p>
+              </div>
+              <span class="event-location-picker__hint" aria-live="polite"><app-icon name="map-pin"></app-icon>{{ locationHint }}</span>
+            </div>
+            <div #eventMap class="event-location-map" role="application" aria-label="Mapa para seleccionar el punto de encuentro de la jornada"></div>
+            <small class="muted small">Mapa © OpenStreetMap · Elige un punto dentro de República Dominicana.</small>
+          </div>
           <div class="field">
             <label class="field__label" for="ev-place">Punto de encuentro</label>
             <div class="field__control" [class.is-invalid]="form.controls.location_name.invalid && form.controls.location_name.touched">

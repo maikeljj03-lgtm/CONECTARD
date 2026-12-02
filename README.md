@@ -91,7 +91,7 @@ Requiere generar un par de claves VAPID (por ejemplo, con `npx web-push generate
 
 ### Plataforma (módulo 8)
 
-- **App instalable y sin conexión (RF-48, RF-60):** la versión publicada (`npm.cmd run build`) incluye el service worker de Angular (`ngsw-config.json`) y el manifiesto (`src/manifest.webmanifest`). Guarda la app, el mapa, las fotos y los reportes públicos para abrir más rápido y verlos sin conexión. En Ajustes está el botón "Instalar" y el modo "Ahorro de datos". En `npm start` (desarrollo) el service worker está apagado a propósito.
+- **App instalable y sin conexión (RF-48, RF-60):** la versión publicada (`npm.cmd run build`) incluye el service worker de Angular (`ngsw-config.json`) y el manifiesto (`src/manifest.webmanifest`). Guarda la app, el mapa, las fotos y los reportes públicos para abrir más rápido y verlos sin conexión. El formulario de reportes guarda automáticamente texto, ubicación y multimedia en IndexedDB, separado por cuenta, para retomarlo sin conexión; se borra al publicar. En Ajustes está el botón "Instalar" y el modo "Ahorro de datos". En `npm start` (desarrollo) el service worker está apagado a propósito.
 - **Tema, idioma y accesibilidad (RF-49, RF-54, RF-56):** tema claro, oscuro o del sistema; español, inglés y creole haitiano (`src/app/core/i18n/messages.ts`); enlace "Saltar al contenido", foco visible, movimiento reducido y contraste AA comprobado con axe-core en las pantallas principales.
 - **Dictado por voz (RF-55):** botón "Dictar" en la descripción del reporte (usa el reconocimiento de voz del navegador; si no lo tiene, el botón no aparece).
 - **API de datos abiertos (RF-57):** `supabase functions deploy public-api --no-verify-jwt`. La documentación está en `/datos-abiertos` y la especificación en `<proyecto>/functions/v1/public-api/v1/openapi.json`.
@@ -105,7 +105,7 @@ Requiere generar un par de claves VAPID (por ejemplo, con `npx web-push generate
   ```
 
 - **Catastro (RF-59):** Consola → Catastro, subir un GeoJSON oficial (FeatureCollection de polígonos con la propiedad `tipo`: público, privado o protegido).
-- **Copias de seguridad (RF-65):** `.github/workflows/backup.yml` hace cada día un volcado cifrado (AES-256) de la base de datos y lo guarda 30 días en GitHub. Necesita los secretos `SUPABASE_DB_URL` y `BACKUP_PASSPHRASE` (ver las instrucciones dentro del archivo, incluida la restauración).
+- **Copias de seguridad (RF-65):** `.github/workflows/backup.yml` guarda cada día la base de datos y los archivos de todos los buckets de Supabase, cifrados con AES-256 y retenidos 30 días en GitHub. Necesita los secretos `SUPABASE_DB_URL`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` y `BACKUP_PASSPHRASE` (ver las instrucciones dentro del archivo, incluida la restauración).
 
 La confirmación del correo se activa en el panel de Supabase, no con SQL. El SQL de perfiles enlaza cada perfil con una cuenta de `auth.users`; no crea una forma alternativa de iniciar sesión. El correo integrado de Supabase usa el enlace predeterminado mientras el panel no permita editar la plantilla.
 
@@ -186,3 +186,12 @@ git add .
 git commit -m "Describe el cambio"
 git push
 ```
+# Aplicación móvil con Capacitor
+
+El proyecto conserva su aplicación Ionic/Angular web y puede empaquetarse como app nativa con Capacitor.
+
+1. Instala las dependencias: `npm install`.
+2. Configura las variables de entorno que requiere la app y compila/sincroniza los recursos: `npm run cap:sync`.
+3. Abre el proyecto Android con `npm run cap:open:android` o el iOS con `npm run cap:open:ios`.
+
+Para trabajar solo con una plataforma, usa `npm run cap:sync:android` o `npm run cap:sync:ios`. Android requiere Android Studio y un Android SDK configurado para compilar y ejecutar. iOS requiere macOS, Xcode y CocoaPods. Las carpetas `android/` e `ios/` son proyectos nativos versionables; Capacitor las crea con `npx cap add android` y `npx cap add ios` después de instalar `@capacitor/android` y `@capacitor/ios`.

@@ -61,6 +61,8 @@
       </header>
     }
 
+    @if (!created && draftStatus) { <p class="muted small" role="status"><app-icon name="save"></app-icon> {{ draftStatus }}</p> }
+
     <form class="stack" [formGroup]="form" (ngSubmit)="submit()" novalidate [hidden]="!!created">
       <!-- 1. Qué pasa -->
       <section class="card">

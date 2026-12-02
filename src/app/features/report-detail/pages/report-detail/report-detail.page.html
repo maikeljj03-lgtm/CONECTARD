@@ -79,6 +79,9 @@
 
           <p class="report-description">{{ report.description }}</p>
           @if (report.address) { <p class="report-address"><strong>Referencia:</strong> {{ report.address }}</p> }
+          <a class="link-button" href="https://servicios.ri.gob.do/ConsultaGeografica" target="_blank" rel="noopener noreferrer">
+            <app-icon name="external-link"></app-icon> {{ 'rf56.cadastre.openLookup' | t }}
+          </a>
 
           <section class="report-section">
             <app-report-progress [report]="report" [beforeImage]="beforeImage" [expandHistory]="true"></app-report-progress>

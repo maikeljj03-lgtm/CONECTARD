@@ -24,6 +24,19 @@
   .btn { justify-self: start; }
 }
 
+.cad-official {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  padding: 14px;
+  border: 1px solid var(--crd-border);
+  border-radius: 14px;
+  background: var(--crd-surface-2);
+  strong { color: var(--crd-ink); }
+  p { max-width: 78ch; }
+  .link-button { color: var(--crd-teal); font-size: 13px; }
+}
+
 .cad-file {
   position: relative;
   display: flex;

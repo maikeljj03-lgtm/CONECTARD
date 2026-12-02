@@ -251,6 +251,21 @@ export class MediaPickerComponent implements OnDestroy {
     this.emit();
   }
 
+  /** Restaura fotos y videos de un borrador local sin volver a comprimirlos. */
+  restore(items: ProcessedMedia[]): void {
+    for (const item of this.items) if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
+    this.items = items.slice(0, this.maxItems).map((processed, index) => ({
+      id: crypto.randomUUID(),
+      name: `${processed.kind === 'image' ? 'Foto' : 'Video'} recuperado ${index + 1}`,
+      status: 'ready',
+      previewUrl: URL.createObjectURL(processed.blob),
+      processed,
+      error: '',
+    }));
+    this.notice = '';
+    this.emit();
+  }
+
   ngOnDestroy(): void {
     this.closeCamera();
     for (const item of this.items) if (item.previewUrl) URL.revokeObjectURL(item.previewUrl);
