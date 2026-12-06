@@ -23,6 +23,11 @@
           </div>
         }
         @for (turn of messages; track $index) {
+          @if (turn.photoUrl) {
+            <img class="chat__photo" [src]="turn.photoUrl" [alt]="'chat.photoSent' | t" />
+          } @else if (turn.hadPhoto) {
+            <span class="chat__photo-tag"><app-icon name="image"></app-icon>{{ 'chat.photoSent' | t }}</span>
+          }
           <div class="chat__bubble" [class.chat__bubble--user]="turn.role === 'user'" [class.chat__bubble--assistant]="turn.role === 'assistant'">@for (part of parts(turn); track $index) {@if (part.route) {<a [routerLink]="part.route" (click)="close()">{{ part.text }}</a>} @else {<span>{{ part.text }}</span>}}</div>
         }
         @if (sending) {
@@ -37,9 +42,18 @@
         }
       </div>
 
+      @if (photoPreview) {
+        <div class="chat__attachment">
+          <img [src]="photoPreview" [alt]="'chat.photoReady' | t" />
+          <span>{{ 'chat.photoReady' | t }}</span>
+          <button type="button" class="chat__icon-btn" (click)="removePhoto()" [attr.aria-label]="'chat.photoRemove' | t" [title]="'chat.photoRemove' | t"><app-icon name="x"></app-icon></button>
+        </div>
+      }
       <form class="chat__form" (submit)="$event.preventDefault(); send()">
+        <input #photoInput type="file" accept="image/*" hidden (change)="onPhotoSelected($event)" />
+        <button type="button" class="chat__attach" (click)="pickPhoto()" [disabled]="sending || unavailable" [attr.aria-label]="'chat.photoAdd' | t" [title]="'chat.photoAdd' | t"><app-icon name="camera"></app-icon></button>
         <textarea #input rows="1" maxlength="1500" [placeholder]="'chat.placeholder' | t" [value]="draft" (input)="draft = $any($event.target).value" (keydown)="onKeydown($event)" [disabled]="unavailable" [attr.aria-label]="'chat.placeholder' | t"></textarea>
-        <button type="submit" class="chat__send" [disabled]="sending || unavailable || !draft.trim()" [attr.aria-label]="'chat.send' | t"><app-icon name="send"></app-icon></button>
+        <button type="submit" class="chat__send" [disabled]="!canSend" [attr.aria-label]="'chat.send' | t"><app-icon name="send"></app-icon></button>
       </form>
       @if (remaining !== null && remaining < 10) {
         <p class="chat__quota">{{ 'chat.quota' | t: { n: remaining } }}</p>

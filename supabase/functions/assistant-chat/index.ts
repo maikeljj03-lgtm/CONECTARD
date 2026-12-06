@@ -1,6 +1,7 @@
 // RF-47: asistente conversacional de ConectaRD, con Gemini.
 //
 // Responde dudas sobre cómo usar la plataforma y sobre los reportes de la propia persona.
+// También puede mirar una foto que la persona adjunte a su pregunta.
 // Comprueba la sesión, descuenta del límite diario (40 mensajes por persona) y solo lee
 // los datos de quien pregunta (con su propia sesión, así que la base de datos aplica sus permisos).
 //
@@ -20,9 +21,7 @@ import {
   type ContextProgress,
   type ContextReport,
 } from '../_shared/conectard-ai.ts';
-
-const GEMINI_MODEL = 'gemini-3.5-flash-lite';
-const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+import { callGemini, geminiErrorMessage } from '../_shared/gemini.ts';
 
 Deno.serve(async (request: Request): Promise<Response> => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
@@ -66,54 +65,23 @@ Deno.serve(async (request: Request): Promise<Response> => {
   const reports = reportsResult.status === 'fulfilled' ? ((reportsResult.value.data ?? []) as ContextReport[]) : [];
   const progress = progressResult.status === 'fulfilled' ? (progressResult.value.data as ContextProgress | null) : null;
 
-  try {
-    const response = await fetch(GEMINI_URL, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-goog-api-key': geminiApiKey,
-      },
-      body: JSON.stringify({
-        model: GEMINI_MODEL,
-        system_instruction: `${ASSISTANT_KNOWLEDGE}\n\n${buildUserContext(profile, reports, progress, new Date())}`,
-        input: chat.messages.map((turn) => `${turn.role === 'assistant' ? 'Asistente' : 'Usuario'}: ${turn.content}`).join('\n'),
-        store: false,
-        generation_config: { max_output_tokens: 1200 },
-      }),
-      signal: AbortSignal.timeout(60_000),
-    });
+  const result = await callGemini(geminiApiKey, {
+    system: `${ASSISTANT_KNOWLEDGE}
 
-    const payload = await response.json().catch(() => null) as {
-      steps?: Array<{ type?: string; content?: Array<{ type?: string; text?: string }> }>;
-      error?: { status?: string; message?: string };
-    } | null;
+${buildUserContext(profile, reports, progress, new Date())}`,
+    maxOutputTokens: 1200,
+    input: chat.messages.map((turn, index) => ({
+      type: turn.role === 'assistant' ? 'model_output' as const : 'user_input' as const,
+      content: [
+        // La foto (si hay) va con la última pregunta.
+        ...(chat.image && index === chat.messages.length - 1
+          ? [{ type: 'image' as const, data: chat.image.data, mime_type: chat.image.mediaType }]
+          : []),
+        { type: 'text' as const, text: turn.content },
+      ],
+    })),
+  }, { model: Deno.env.get('GEMINI_MODEL'), timeoutMs: 60_000 });
 
-    if (!response.ok) {
-      const status = payload?.error?.status ?? '';
-      const message = payload?.error?.message ?? '';
-      console.error('Gemini respondió con error', response.status, status, message.slice(0, 300));
-      if (response.status === 429 || status === 'RESOURCE_EXHAUSTED') {
-        return jsonResponse({ error: 'El asistente alcanzó el límite de uso de Gemini. Inténtalo más tarde o revisa la cuota de Google AI Studio.' }, 503);
-      }
-      if (response.status === 400 && /billing|quota|payment/i.test(message)) {
-        return jsonResponse({ error: 'La cuenta de Gemini no tiene cuota disponible. Revisa el uso y la facturación en Google AI Studio.' }, 503);
-      }
-      if (response.status === 400 || response.status === 401 || response.status === 403) {
-        return jsonResponse({ error: 'La clave de Gemini no es válida o no tiene acceso a este modelo. Revísala en los secretos de Supabase.' }, 503);
-      }
-      return jsonResponse({ error: 'El asistente no pudo responder ahora. Inténtalo de nuevo.' }, 502);
-    }
-
-    const reply = (payload?.steps ?? [])
-      .filter((step) => step.type === 'model_output')
-      .flatMap((step) => step.content ?? [])
-      .filter((part) => part.type === 'text')
-      .map((part) => part.text ?? '')
-      .join('\n')
-      .trim();
-    return jsonResponse({ reply: reply || 'No tengo una respuesta para eso. ¿Puedes contarme un poco más?', remaining });
-  } catch (error) {
-    console.error('Error de conexión con Gemini', error instanceof Error ? error.message : 'error desconocido');
-    return jsonResponse({ error: 'No pudimos conectar con Gemini ahora. Inténtalo de nuevo.' }, 502);
-  }
+  if (!result.ok) return jsonResponse({ error: geminiErrorMessage(result.reason, 'El asistente') }, 503);
+  return jsonResponse({ reply: result.text || 'No tengo una respuesta para eso. ¿Puedes contarme un poco más?', remaining });
 });

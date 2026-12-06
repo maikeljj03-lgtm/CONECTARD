@@ -17,6 +17,10 @@ export interface PhotoSuggestion {
 export interface ChatTurn {
   role: 'user' | 'assistant';
   content: string;
+  /** Vista previa de la foto adjunta (solo en este navegador; no se envía en el historial). */
+  photoUrl?: string;
+  /** La pregunta llevaba una foto (queda marcada aunque la vista previa ya no exista). */
+  hadPhoto?: boolean;
 }
 
 /** Error con un mensaje listo para mostrar. unavailable = la función no está activada en este proyecto. */
@@ -28,7 +32,7 @@ export class AiError extends Error {
 
 /**
  * Inteligencia artificial de ConectaRD (RF-44 y RF-47). Llama a las funciones de Supabase
- * classify-report-photo usa Claude y assistant-chat usa Gemini, siempre desde funciones
+ * classify-report-photo y assistant-chat usan Gemini, siempre desde funciones
  * de Supabase y con sus claves guardadas como secretos del servidor.
  * Si las funciones no están desplegadas o no tienen la clave, la app simplemente no muestra estas ayudas.
  */
@@ -55,9 +59,15 @@ export class AiService {
     }
   }
 
-  /** Envía la conversación al asistente y devuelve su respuesta. */
-  async chat(messages: ChatTurn[]): Promise<{ reply: string; remaining: number | null }> {
-    const result = await this.invoke<{ reply: string; remaining?: number }>('assistant-chat', { messages });
+  /** Envía la conversación al asistente (con una foto opcional para la última pregunta) y devuelve su respuesta. */
+  async chat(messages: ChatTurn[], photo?: Blob | null): Promise<{ reply: string; remaining: number | null }> {
+    const body: Record<string, unknown> = { messages: messages.map(({ role, content }) => ({ role, content })) };
+    if (photo) {
+      const copy = await analysisCopy(photo);
+      body['image'] = copy.data;
+      body['mediaType'] = copy.mediaType;
+    }
+    const result = await this.invoke<{ reply: string; remaining?: number }>('assistant-chat', body);
     return { reply: result.reply, remaining: typeof result.remaining === 'number' ? result.remaining : null };
   }
 

@@ -61,6 +61,13 @@ export class AssistantChatComponent implements OnInit, OnDestroy {
   private stopAuthListener?: () => void;
   @ViewChild('input') private input?: ElementRef<HTMLTextAreaElement>;
   @ViewChild('log') private log?: ElementRef<HTMLElement>;
+  @ViewChild('photoInput') private photoInput?: ElementRef<HTMLInputElement>;
+
+  /** Foto elegida para la próxima pregunta y su vista previa. */
+  photo: Blob | null = null;
+  photoPreview = '';
+  /** Foto que acompaña la pregunta pendiente (para reintentar con la misma foto). */
+  private pendingPhoto: Blob | null = null;
 
   readonly suggestions = [t('chat.q1'), t('chat.q2'), t('chat.q3'), t('chat.q4')];
 
@@ -99,6 +106,7 @@ export class AssistantChatComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.releasePhotos();
     this.subscriptions.unsubscribe();
     this.stopAuthListener?.();
   }
@@ -138,14 +146,61 @@ export class AssistantChatComponent implements OnInit, OnDestroy {
     await this.send();
   }
 
+  get canSend(): boolean {
+    return !this.sending && !this.unavailable && (!!this.draft.trim() || !!this.photo);
+  }
+
+  pickPhoto(): void {
+    this.photoInput?.nativeElement.click();
+  }
+
+  onPhotoSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      this.error = t('chat.photoType');
+      this.changeDetector.markForCheck();
+      return;
+    }
+    if (file.size > 25 * 1024 * 1024) {
+      this.error = t('chat.photoBig');
+      this.changeDetector.markForCheck();
+      return;
+    }
+    this.removePhoto();
+    this.photo = file;
+    this.photoPreview = URL.createObjectURL(file);
+    this.error = '';
+    this.scrollSoon(true);
+  }
+
+  removePhoto(): void {
+    if (this.photoPreview) URL.revokeObjectURL(this.photoPreview);
+    this.photo = null;
+    this.photoPreview = '';
+    this.changeDetector.markForCheck();
+  }
+
   async send(): Promise<void> {
-    const text = this.draft.trim();
+    const photo = this.photo;
+    const text = this.draft.trim() || (photo ? t('chat.photoQuestion') : '');
     if (!text || this.sending || this.unavailable) return;
     if (text.length > 1500) {
       this.error = 'Tu mensaje es muy largo: usa hasta 1500 caracteres.';
       return;
     }
-    this.messages = [...this.messages, { role: 'user', content: text }];
+    const turn: ChatTurn = { role: 'user', content: text };
+    if (photo) {
+      // La vista previa pasa al mensaje; ya no es de la caja de escribir.
+      turn.photoUrl = this.photoPreview;
+      turn.hadPhoto = true;
+      this.photo = null;
+      this.photoPreview = '';
+    }
+    this.pendingPhoto = photo;
+    this.messages = [...this.messages, turn];
     this.draft = '';
     await this.request();
   }
@@ -156,6 +211,7 @@ export class AssistantChatComponent implements OnInit, OnDestroy {
   }
 
   clear(): void {
+    this.releasePhotos();
     this.messages = [];
     this.error = '';
     this.persist();
@@ -168,7 +224,8 @@ export class AssistantChatComponent implements OnInit, OnDestroy {
     this.persist();
     this.scrollSoon();
     try {
-      const { reply, remaining } = await this.ai.chat(this.messages.slice(-12));
+      const { reply, remaining } = await this.ai.chat(this.messages.slice(-12), this.pendingPhoto);
+      this.pendingPhoto = null;
       this.messages = [...this.messages, { role: 'assistant', content: reply }];
       this.remaining = remaining;
       this.persist();
@@ -191,6 +248,7 @@ export class AssistantChatComponent implements OnInit, OnDestroy {
         // Sin almacenamiento: no hay nada que borrar.
       }
     }
+    this.releasePhotos();
     this.userId = id;
     this.signedIn = !!id;
     this.open = false;
@@ -201,6 +259,14 @@ export class AssistantChatComponent implements OnInit, OnDestroy {
     // Al cambiar de cuenta (o salir) no queda nada de la conversación anterior en pantalla.
     this.messages = id ? this.restore() : [];
     this.refreshVisibility();
+  }
+
+  /** Libera las vistas previas de fotos (memoria del navegador). */
+  private releasePhotos(): void {
+    for (const turn of this.messages) if (turn.photoUrl) URL.revokeObjectURL(turn.photoUrl);
+    this.messages = this.messages.map(({ photoUrl: _photoUrl, ...turn }) => turn);
+    this.pendingPhoto = null;
+    this.removePhoto();
   }
 
   private refreshVisibility(): void {
@@ -228,7 +294,10 @@ export class AssistantChatComponent implements OnInit, OnDestroy {
       const raw = sessionStorage.getItem(this.storageKey);
       const parsed = raw ? (JSON.parse(raw) as ChatTurn[]) : [];
       return Array.isArray(parsed)
-        ? parsed.filter((turn) => (turn?.role === 'user' || turn?.role === 'assistant') && typeof turn.content === 'string').slice(-MAX_STORED_TURNS)
+        ? parsed
+            .filter((turn) => (turn?.role === 'user' || turn?.role === 'assistant') && typeof turn.content === 'string')
+            .map((turn) => ({ role: turn.role, content: turn.content, ...(turn.hadPhoto === true ? { hadPhoto: true } : {}) }))
+            .slice(-MAX_STORED_TURNS)
         : [];
     } catch {
       return [];
@@ -238,7 +307,9 @@ export class AssistantChatComponent implements OnInit, OnDestroy {
   private persist(): void {
     if (!this.storageKey) return;
     try {
-      sessionStorage.setItem(this.storageKey, JSON.stringify(this.messages.slice(-MAX_STORED_TURNS)));
+      // Las fotos no se guardan: solo queda la marca de que la pregunta llevaba una.
+      const stored = this.messages.slice(-MAX_STORED_TURNS).map(({ photoUrl: _photoUrl, ...turn }) => turn);
+      sessionStorage.setItem(this.storageKey, JSON.stringify(stored));
     } catch {
       // Sin almacenamiento (modo privado): la conversación solo dura mientras la página siga abierta.
     }
