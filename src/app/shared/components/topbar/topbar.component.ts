@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { Router } from '@angular/router';
+import { NavController } from '@ionic/angular/lazy';
 import { AdminService } from '../../../core/services/admin.service';
 import { AuthService } from '../../../core/services/auth.service';
 import { NotificationsService } from '../../../core/services/notifications.service';
@@ -18,6 +19,7 @@ export class TopbarComponent implements OnInit {
   private readonly roles = inject(RolesService);
   private readonly notifications = inject(NotificationsService);
   private readonly router = inject(Router);
+  private readonly nav = inject(NavController);
   private readonly admin = inject(AdminService);
   private readonly changeDetector = inject(ChangeDetectorRef);
 
@@ -42,6 +44,7 @@ export class TopbarComponent implements OnInit {
     await this.auth.signOut();
     this.roles.clearCache();
     TopbarComponent.blockedCache = null;
-    await this.router.navigateByUrl('/landing', { replaceUrl: true });
+    // Raíz nueva: Ionic descarta las páginas en memoria (la siguiente cuenta no ve datos de esta).
+    await this.nav.navigateRoot('/landing', { replaceUrl: true });
   }
 }

@@ -7136,3 +7136,239 @@ drop trigger if exists reports_enforce_status_sequence on public.reports;
 create trigger reports_enforce_status_sequence
   before update of status on public.reports
   for each row execute function public.enforce_report_status_sequence();
+
+
+-- ----------------------------------------------------------------------------
+-- 20261206000000_weekly_digest_schedule.sql
+-- ----------------------------------------------------------------------------
+-- =====================================================================
+-- RF-35: programar el resumen semanal (cada lunes, 9:00 a. m. hora de RD = 13:00 UTC)
+-- =====================================================================
+-- La tarea programada (pg_cron) llama a la función weekly-digest con un secreto que vive en Vault.
+-- Nada secreto queda escrito en este archivo:
+--   - "digest_cron_secret": se crea solo, al azar, la primera vez.
+--   - "conectard_project_url": la dirección del proyecto. La guarda la propia función la primera
+--     vez que un administrador envía un resumen de prueba desde la consola. También se puede
+--     guardar a mano: select vault.create_secret('https://<proyecto>.supabase.co', 'conectard_project_url');
+-- Es seguro ejecutarla varias veces.
+
+do $$
+begin
+  if exists (select 1 from pg_namespace where nspname = 'vault')
+     and not exists (select 1 from vault.secrets where name = 'digest_cron_secret') then
+    perform vault.create_secret(
+      encode(extensions.gen_random_bytes(32), 'hex'),
+      'digest_cron_secret',
+      'Secreto con el que la tarea programada llama al resumen semanal (RF-35).'
+    );
+  end if;
+end;
+$$;
+
+-- ¿El secreto que llegó a la función es el de la tarea programada? (solo para la función, con service_role)
+create or replace function public.digest_secret_matches(secret text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  expected text;
+begin
+  select s.decrypted_secret into expected from vault.decrypted_secrets s where s.name = 'digest_cron_secret' limit 1;
+  return expected is not null and secret is not null and char_length(secret) >= 32 and secret = expected;
+end;
+$$;
+
+-- La función guarda aquí la dirección del proyecto para que la tarea sepa a quién llamar.
+create or replace function public.remember_project_url(url text)
+returns void
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  current_id uuid;
+begin
+  if url is null or url !~ '^https://[a-z0-9-]+\.supabase\.(co|in|net)$' then
+    raise exception 'Dirección de proyecto no válida.' using errcode = '22023';
+  end if;
+  select s.id into current_id from vault.secrets s where s.name = 'conectard_project_url' limit 1;
+  if current_id is null then
+    perform vault.create_secret(url, 'conectard_project_url', 'Dirección del proyecto para el resumen semanal (RF-35).');
+  else
+    perform vault.update_secret(current_id, url);
+  end if;
+end;
+$$;
+
+-- Lo que ejecuta la tarea programada: llama a la función con el secreto (pg_net, sin esperar respuesta).
+create or replace function public.run_weekly_digest()
+returns bigint
+language plpgsql
+volatile
+security definer
+set search_path = ''
+as $$
+declare
+  base_url text;
+  secret text;
+  request_id bigint;
+begin
+  select s.decrypted_secret into base_url from vault.decrypted_secrets s where s.name = 'conectard_project_url' limit 1;
+  select s.decrypted_secret into secret from vault.decrypted_secrets s where s.name = 'digest_cron_secret' limit 1;
+  if base_url is null or secret is null then
+    raise notice 'Resumen semanal sin programar: falta conectard_project_url o digest_cron_secret en Vault.';
+    return null;
+  end if;
+  execute 'select net.http_post(url := $1, headers := $2, body := $3, timeout_milliseconds := 300000)'
+    into request_id
+    using base_url || '/functions/v1/weekly-digest',
+          jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', secret),
+          '{}'::jsonb;
+  return request_id;
+end;
+$$;
+
+revoke execute on function public.digest_secret_matches(text) from public, anon, authenticated;
+revoke execute on function public.remember_project_url(text) from public, anon, authenticated;
+revoke execute on function public.run_weekly_digest() from public, anon, authenticated;
+grant execute on function public.digest_secret_matches(text) to service_role;
+grant execute on function public.remember_project_url(text) to service_role;
+
+-- pg_cron y pg_net vienen en Supabase; en otros Postgres (pruebas locales) esta parte se omite.
+do $$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_cron')
+     and exists (select 1 from pg_available_extensions where name = 'pg_net') then
+    create extension if not exists pg_net;
+    create extension if not exists pg_cron;
+    -- cron.schedule con el mismo nombre reemplaza la programación anterior.
+    perform cron.schedule('conectard-weekly-digest', '0 13 * * 1', 'select public.run_weekly_digest()');
+  else
+    raise notice 'pg_cron o pg_net no están disponibles: el resumen semanal no quedó programado.';
+  end if;
+end;
+$$;
+
+
+-- ----------------------------------------------------------------------------
+-- 20261206010000_web_push.sql
+-- ----------------------------------------------------------------------------
+-- =====================================================================
+-- RF-34: avisos con la app cerrada (Web Push)
+-- =====================================================================
+-- Cada dispositivo que activa "Avisos en este dispositivo" guarda aquí su suscripción (la guarda
+-- la función send-push, que la valida). Cuando se crea una notificación, un disparador le pide a
+-- send-push que la envíe a los dispositivos de esa persona (pg_net, sin frenar la operación).
+-- Nada secreto queda en este archivo: "push_trigger_secret" se crea al azar en Vault y la dirección
+-- del proyecto ("conectard_project_url") la guarda la propia función la primera vez que alguien se suscribe.
+-- Es seguro ejecutarla varias veces.
+
+create table if not exists public.push_subscriptions (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles (id) on delete cascade,
+  endpoint text not null unique check (endpoint ~ '^https://' and char_length(endpoint) <= 1000),
+  p256dh text not null check (p256dh ~ '^[A-Za-z0-9_-]{86,88}$'),
+  auth text not null check (auth ~ '^[A-Za-z0-9_-]{21,24}$'),
+  user_agent text check (user_agent is null or char_length(user_agent) <= 300),
+  created_at timestamptz not null default now(),
+  last_success_at timestamptz,
+  failures integer not null default 0 check (failures >= 0)
+);
+
+create index if not exists push_subscriptions_user_idx on public.push_subscriptions (user_id, created_at desc);
+
+alter table public.push_subscriptions enable row level security;
+
+-- Cada persona ve y borra solo sus dispositivos. Guardar o cambiar lo hace la función (service_role).
+drop policy if exists "push: ver las mías" on public.push_subscriptions;
+create policy "push: ver las mías" on public.push_subscriptions
+  for select to authenticated using (user_id = (select auth.uid()));
+drop policy if exists "push: borrar las mías" on public.push_subscriptions;
+create policy "push: borrar las mías" on public.push_subscriptions
+  for delete to authenticated using (user_id = (select auth.uid()));
+
+revoke all on public.push_subscriptions from anon, authenticated;
+grant select (id, user_id, endpoint, user_agent, created_at, last_success_at), delete on public.push_subscriptions to authenticated;
+
+-- Secreto con el que el disparador llama a la función.
+do $$
+begin
+  if exists (select 1 from pg_namespace where nspname = 'vault')
+     and not exists (select 1 from vault.secrets where name = 'push_trigger_secret') then
+    perform vault.create_secret(
+      encode(extensions.gen_random_bytes(32), 'hex'),
+      'push_trigger_secret',
+      'Secreto con el que la base de datos pide enviar avisos con la app cerrada (RF-34).'
+    );
+  end if;
+end;
+$$;
+
+create or replace function public.push_secret_matches(secret text)
+returns boolean
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+declare
+  expected text;
+begin
+  select s.decrypted_secret into expected from vault.decrypted_secrets s where s.name = 'push_trigger_secret' limit 1;
+  return expected is not null and secret is not null and char_length(secret) >= 32 and secret = expected;
+end;
+$$;
+
+-- Al crear una notificación: si la persona tiene dispositivos suscritos, se pide el envío.
+-- Nunca hace fallar la notificación (si algo falla, la notificación igual queda en la app).
+create or replace function public.queue_push_notification()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  base_url text;
+  secret text;
+begin
+  if not exists (select 1 from public.push_subscriptions s where s.user_id = new.user_id) then
+    return new;
+  end if;
+  select s.decrypted_secret into base_url from vault.decrypted_secrets s where s.name = 'conectard_project_url' limit 1;
+  select s.decrypted_secret into secret from vault.decrypted_secrets s where s.name = 'push_trigger_secret' limit 1;
+  if base_url is null or secret is null then
+    return new;
+  end if;
+  begin
+    execute 'select net.http_post(url := $1, headers := $2, body := $3, timeout_milliseconds := 15000)'
+      using base_url || '/functions/v1/send-push',
+            jsonb_build_object('Content-Type', 'application/json', 'x-push-secret', secret),
+            jsonb_build_object('notification_id', new.id);
+  exception when others then
+    raise warning 'No se pudo pedir el aviso push de la notificación %: %', new.id, sqlerrm;
+  end;
+  return new;
+end;
+$$;
+
+drop trigger if exists notifications_push on public.notifications;
+create trigger notifications_push
+  after insert on public.notifications
+  for each row execute function public.queue_push_notification();
+
+revoke execute on function public.push_secret_matches(text) from public, anon, authenticated;
+revoke execute on function public.queue_push_notification() from public, anon, authenticated;
+grant execute on function public.push_secret_matches(text) to service_role;
+grant all on public.push_subscriptions to service_role;
+
+do $$
+begin
+  if exists (select 1 from pg_available_extensions where name = 'pg_net') then
+    create extension if not exists pg_net;
+  end if;
+end;
+$$;

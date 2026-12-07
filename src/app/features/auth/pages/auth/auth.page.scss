@@ -734,7 +734,7 @@
     &:hover { border-color: var(--crd-border-strong); box-shadow: var(--crd-shadow-sm); }
     &:focus-within { outline: 3px solid var(--crd-teal-line); outline-offset: 2px; }
 
-    &.is-selected { border-color: var(--crd-teal); background: #f4fbfa; }
+    &.is-selected { border-color: var(--crd-teal); background: var(--crd-teal-soft); }
   }
 
   .role-card__icon {

@@ -1,6 +1,7 @@
 import { LOCALE_ID, NgModule, isDevMode } from '@angular/core';
 import { registerLocaleData } from '@angular/common';
 import localeEsDo from '@angular/common/locales/es-DO';
+import localeFrHt from '@angular/common/locales/fr-HT';
 import { BrowserModule } from '@angular/platform-browser';
 import { RouteReuseStrategy } from '@angular/router';
 import { ServiceWorkerModule } from '@angular/service-worker';
@@ -8,10 +9,12 @@ import { IonicModule, IonicRouteStrategy } from '@ionic/angular/lazy';
 
 import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
+import { dateLocale } from './core/i18n/i18n';
 import { SharedModule } from './shared/shared.module';
 
-// Fechas y números en español dominicano (ej. "11 nov 2026").
+// Fechas y números según el idioma: español dominicano (ej. "11 nov 2026"), inglés o el formato de Haití.
 registerLocaleData(localeEsDo);
+registerLocaleData(localeFrHt);
 
 /** Módulo raíz: solo arranca la app. Cada sección vive en su módulo de features/. */
 @NgModule({
@@ -26,7 +29,7 @@ registerLocaleData(localeEsDo);
   ],
   providers: [
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
-    { provide: LOCALE_ID, useValue: 'es-DO' },
+    { provide: LOCALE_ID, useFactory: () => dateLocale() },
   ],
   bootstrap: [AppComponent],
 })

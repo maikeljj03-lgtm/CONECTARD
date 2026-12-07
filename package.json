@@ -12,7 +12,8 @@
     "test": "ng test",
     "lint": "ng lint",
     "supabase:confirmation-template": "node scripts/update-supabase-confirmation-template.mjs",
-    "supabase:setup": "node scripts/build-supabase-setup.mjs"
+    "supabase:setup": "node scripts/build-supabase-setup.mjs",
+    "push:setup": "node scripts/setup-push.mjs"
   },
   "private": true,
   "dependencies": {

@@ -1,6 +1,6 @@
 import { AfterViewInit, Component, ElementRef, inject, NgZone, OnDestroy, OnInit, ViewChild, ViewEncapsulation } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
-import { IonContent } from '@ionic/angular';
+import { IonContent } from '@ionic/angular/lazy';
 import { REPORT_CATEGORIES } from '../../../../core/constants/catalogs';
 import type { PublicReport } from '../../../../core/models/report.model';
 import { ReportsService } from '../../../../core/services/reports.service';

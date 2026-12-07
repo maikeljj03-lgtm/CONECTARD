@@ -1,3 +1,4 @@
+import { dateLocale } from '../../core/i18n/i18n';
 import { Directive, ElementRef, Input, OnChanges, OnDestroy, inject } from '@angular/core';
 
 /**
@@ -20,7 +21,7 @@ export class CountUpDirective implements OnChanges, OnDestroy {
   /** Texto que se añade al final (p. ej. " %"). */
   @Input() countUpSuffix = '';
 
-  private readonly format = new Intl.NumberFormat('es-DO');
+  private readonly format = new Intl.NumberFormat(dateLocale());
 
   ngOnChanges(): void {
     const target = Math.max(0, Math.round(Number(this.appCountUp) || 0));

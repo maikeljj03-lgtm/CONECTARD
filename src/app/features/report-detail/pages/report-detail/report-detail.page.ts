@@ -116,11 +116,30 @@ export class ReportDetailPage implements OnInit {
     this.viewEntered = true;
   }
 
-  /** Vuelve a leer el reporte (estado, apoyos, comentarios) y sus voluntarios, sin vaciar la página. */
+  /**
+   * Vuelve a leer el reporte (estado, apoyos, fotos, jornadas) y sus voluntarios, sin vaciar la página.
+   * También la sesión y el rol: si la persona inició sesión desde aquí, al volver ya puede apoyar o sumarse.
+   */
   private async refreshReport(id: string): Promise<void> {
-    const [report, volunteers] = await Promise.allSettled([this.reportsService.getPublic(id), this.community.listVolunteers(id)]);
+    this.signedIn = !!this.auth.getCachedCurrentUser();
+    const [report, volunteers, role, media, events] = await Promise.allSettled([
+      this.reportsService.getPublic(id),
+      this.community.listVolunteers(id),
+      this.signedIn ? this.roles.currentRole() : Promise.resolve(null),
+      this.mediaService.listForReport(id),
+      this.eventsService.listForReport(id),
+    ]);
     if (report.status === 'fulfilled' && report.value) this.report = report.value;
     if (volunteers.status === 'fulfilled') this.volunteers = volunteers.value;
+    if (role.status === 'fulfilled') this.role = role.value;
+    if (media.status === 'fulfilled') {
+      this.media = media.value
+        .map((item) => ({ url: this.mediaService.coverUrl(item.path), kind: item.kind }))
+        .filter((item): item is MediaView => !!item.url);
+      if (this.activeIndex >= this.media.length) this.activeIndex = 0;
+    }
+    if (events.status === 'fulfilled') this.events = events.value;
+    if (this.report?.is_mine && this.report.status === 'resuelto' && !this.survey) await this.loadSurvey(id);
     this.changeDetector.markForCheck();
   }
 
@@ -252,7 +271,7 @@ export class ReportDetailPage implements OnInit {
     try {
       const joined = await this.community.toggleVolunteer(report.id);
       this.volunteers = await this.community.listVolunteers(report.id);
-      this.report = { ...report, joined_by_me: joined, volunteer_count: this.volunteers.length };
+      this.report = { ...(this.report ?? report), joined_by_me: joined, volunteer_count: this.volunteers.length };
     } catch (error) {
       this.actionError = friendlyDataError(error);
     } finally {

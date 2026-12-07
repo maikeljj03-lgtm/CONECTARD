@@ -39,7 +39,7 @@
           @if (subtitle) { <p class="console-head__sub">{{ subtitle }}</p> }
         </div>
         <div class="console-head__right">
-          <span class="console-head__date">{{ today | date: "EEEE d 'de' MMMM" }}</span>
+          <span class="console-head__date">{{ today | date: 'fullDate' }}</span>
           <app-notification-bell></app-notification-bell>
         </div>
       </header>

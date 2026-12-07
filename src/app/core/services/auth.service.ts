@@ -3,6 +3,7 @@ import { createClient, type SupabaseClient, type User } from '@supabase/supabase
 import type { SocialProvider } from '../constants/social-providers';
 import type { RequestedRole } from '../models/profile.model';
 import { PwaService } from './pwa.service';
+import { forgetPushDevice } from '../utils/push';
 
 /** Correo que está esperando el código de acceso (lo leen el guard y la pantalla del código). */
 export const PENDING_LOGIN_EMAIL = 'conectard.pending-login-email';
@@ -369,6 +370,8 @@ export class AuthService {
 
   async signOut(scope: 'global' | 'local' | 'others' = 'global') {
     const client = await this.getClient();
+    // Este dispositivo deja de recibir avisos de la cuenta (por si el equipo es compartido).
+    if (scope !== 'others') await forgetPushDevice(client).catch(() => undefined);
     const result = await client.auth.signOut({ scope });
     if (!result.error) {
       this.currentUserCache = null;

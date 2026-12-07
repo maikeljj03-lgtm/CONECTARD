@@ -1,3 +1,4 @@
+import { dateLocale } from '../../../../core/i18n/i18n';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { REPORT_CATEGORIES, REPORT_STATUS_LABELS, ROLE_LABELS } from '../../../../core/constants/catalogs';
@@ -134,8 +135,8 @@ export class AdminUsersPage implements OnInit {
         { header: 'Reportes', value: (r) => r.reports_count },
         { header: 'Puntos', value: (r) => r.points },
         { header: 'Bloqueada', value: (r) => (r.is_blocked ? 'Sí' : 'No') },
-        { header: 'Registro', value: (r) => new Date(r.created_at).toLocaleString('es-DO') },
-        { header: 'Último acceso', value: (r) => (r.last_sign_in_at ? new Date(r.last_sign_in_at).toLocaleString('es-DO') : '') },
+        { header: 'Registro', value: (r) => new Date(r.created_at).toLocaleString(dateLocale()) },
+        { header: 'Último acceso', value: (r) => (r.last_sign_in_at ? new Date(r.last_sign_in_at).toLocaleString(dateLocale()) : '') },
       ]);
       downloadCsv(csvFilename('usuarios'), csv);
     } catch (error) {

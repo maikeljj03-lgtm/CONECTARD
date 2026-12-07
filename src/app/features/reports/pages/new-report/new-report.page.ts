@@ -169,6 +169,8 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   async submit(): Promise<void> {
+    // Evita reportes duplicados por doble toque o Enter repetido.
+    if (this.sending || this.created) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
       this.message = !this.hasLocation ? 'Marca en el mapa dónde está el problema.' : 'Revisa los campos marcados.';
@@ -235,6 +237,11 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
     } finally {
       this.uploadingMedia = false;
     }
+  }
+
+  /** Si se vuelve a "Reportar" después de enviar uno, se empieza un reporte nuevo (salvo que falte reintentar archivos). */
+  ionViewWillEnter(): void {
+    if (this.created && !this.uploadingMedia && !this.failedMedia.length) this.startAnother();
   }
 
   startAnother(): void {

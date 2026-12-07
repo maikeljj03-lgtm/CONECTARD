@@ -1,99 +1,115 @@
 // RF-35: resumen semanal por correo (Supabase Edge Function, Deno).
 //
-// Qué hace: lee public.weekly_digest_rows() (solo con la clave de servicio) y envía a cada persona
-// que lo aceptó un correo con lo que pasó en su provincia y en sus reportes durante la semana.
+// Envía a cada persona que lo aceptó un correo con lo que pasó en su provincia y en sus reportes
+// durante la semana (lee public.weekly_digest_rows() con la clave de servicio).
 //
-// Para activarlo (una sola vez):
-//   1. supabase functions deploy weekly-digest --no-verify-jwt
-//   2. supabase secrets set RESEND_API_KEY=re_xxx DIGEST_FROM="ConectaRD <resumen@tu-dominio.do>" APP_URL=https://tu-dominio.do CRON_SECRET=<texto-largo-al-azar>
-//   3. Programarlo cada lunes 9:00 a. m. (hora de RD = 13:00 UTC) en el SQL Editor:
-//        select cron.schedule('conectard-weekly-digest', '0 13 * * 1', $$
-//          select net.http_post(
-//            url := 'https://<tu-proyecto>.supabase.co/functions/v1/weekly-digest',
-//            headers := jsonb_build_object('x-cron-secret', '<el mismo CRON_SECRET>')
-//          );
-//        $$);
-// SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY ya existen en las funciones de Supabase.
+// Dos formas de llamarla:
+//   - La tarea programada de cada lunes (pg_cron, migración 20261206000000): manda el encabezado
+//     x-cron-secret con el secreto guardado en Vault ("digest_cron_secret"). Envía a todos.
+//   - Un administrador desde la consola ("Enviarme un resumen de prueba"): con su sesión.
+//     Solo le envía a él, aunque no haya novedades.
+//
+// Para activarla (una sola vez):
+//   1. supabase secrets set RESEND_API_KEY=re_xxx
+//      (opcionales: DIGEST_FROM="ConectaRD <resumen@tu-dominio.do>" y APP_URL=https://tu-app)
+//   2. supabase functions deploy weekly-digest --no-verify-jwt
+// Sin DIGEST_FROM usa el remitente de pruebas de Resend, que solo envía al correo dueño de la cuenta de Resend.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { CORS_HEADERS, jsonResponse } from '../_shared/conectard-ai.ts';
+import { RESEND_TEST_FROM, cleanAppUrl, hasNews, renderDigest, resendErrorMessage, type DigestRow } from '../_shared/digest.ts';
 
-interface DigestRow {
-  user_id: string;
-  email: string;
-  full_name: string | null;
-  province: string | null;
-  new_reports: number;
-  resolved_reports: number;
-  my_updates: number;
-  upcoming_events: number;
-  points_week: number;
+const serviceClient = () =>
+  createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+async function sendEmail(apiKey: string, from: string, to: string, mail: { subject: string; html: string; text: string }) {
+  const response = await fetch('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from, to: [to], subject: mail.subject, html: mail.html, text: mail.text }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  if (response.ok) return { ok: true as const };
+  const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+  return { ok: false as const, status: response.status, message: payload?.message ?? '' };
 }
 
-const env = (name: string): string => {
-  const value = Deno.env.get(name);
-  if (!value) throw new Error(`Falta la variable ${name}`);
-  return value;
-};
-
-const escapeHtml = (text: string): string =>
-  text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]!);
-
-function render(row: DigestRow, appUrl: string): { subject: string; html: string; text: string } {
-  const name = escapeHtml((row.full_name || 'vecino').split(' ')[0]);
-  const zone = escapeHtml(row.province || 'todo el país');
-  const lines = [
-    `${row.new_reports} ${row.new_reports === 1 ? 'reporte nuevo' : 'reportes nuevos'} en ${zone}`,
-    `${row.resolved_reports} ${row.resolved_reports === 1 ? 'problema resuelto' : 'problemas resueltos'} en ${zone}`,
-    `${row.my_updates} ${row.my_updates === 1 ? 'novedad' : 'novedades'} en tus reportes`,
-    `${row.upcoming_events} ${row.upcoming_events === 1 ? 'jornada próxima' : 'jornadas próximas'} para sumarte`,
-  ];
-  if (row.points_week > 0) lines.push(`Ganaste ${row.points_week} puntos esta semana`);
-  const subject = row.resolved_reports > 0
-    ? `Tu semana en ConectaRD: ${row.resolved_reports} ${row.resolved_reports === 1 ? 'problema resuelto' : 'problemas resueltos'}`
-    : 'Tu semana en ConectaRD';
-  const html = `<!doctype html><html lang="es"><body style="margin:0;background:#fbfaf7;font-family:Arial,Helvetica,sans-serif;color:#13282b">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
-    <table role="presentation" width="100%" style="max-width:560px;background:#ffffff;border:1px solid #e6e2d9;border-radius:20px" cellpadding="0" cellspacing="0">
-      <tr><td style="padding:28px 28px 8px"><p style="margin:0;color:#00877f;font-weight:bold;font-size:13px;letter-spacing:.5px;text-transform:uppercase">Resumen semanal</p>
-        <h1 style="margin:8px 0 0;font-size:24px">Hola, ${name}</h1>
-        <p style="margin:8px 0 0;color:#4a5b5d;font-size:15px">Esto pasó en tu comunidad durante los últimos 7 días:</p></td></tr>
-      <tr><td style="padding:12px 28px">${lines.map((line) => `<p style="margin:0 0 10px;padding:12px 14px;border-radius:12px;background:#f2f7f6;font-size:15px">${line}</p>`).join('')}</td></tr>
-      <tr><td style="padding:8px 28px 28px"><a href="${appUrl}/inicio" style="display:inline-block;padding:12px 22px;border-radius:999px;background:#13282b;color:#ffffff;text-decoration:none;font-weight:bold">Abrir ConectaRD</a>
-        <p style="margin:18px 0 0;color:#8a9693;font-size:12px">Recibes este correo porque activaste el resumen semanal. Puedes desactivarlo en tu perfil, en “Privacidad y avisos”.</p></td></tr>
-    </table></td></tr></table></body></html>`;
-  const text = `Hola, ${row.full_name || 'vecino'}\n\n${lines.join('\n')}\n\nAbrir ConectaRD: ${appUrl}/inicio\n\nPuedes desactivar este resumen en tu perfil.`;
-  return { subject, html, text };
+/** ¿El encabezado trae el secreto de la tarea programada? */
+async function isCronCall(request: Request, supabase: ReturnType<typeof serviceClient>): Promise<boolean> {
+  const secret = request.headers.get('x-cron-secret');
+  if (!secret) return false;
+  const fromEnv = Deno.env.get('CRON_SECRET');
+  if (fromEnv && secret === fromEnv) return true;
+  const { data } = await supabase.rpc('digest_secret_matches', { secret });
+  return data === true;
 }
 
-Deno.serve(async (request) => {
-  // Solo la tarea programada (o quien tenga el secreto) puede dispararlo.
-  if (request.headers.get('x-cron-secret') !== env('CRON_SECRET')) {
-    return new Response('No autorizado', { status: 401 });
+Deno.serve(async (request: Request): Promise<Response> => {
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
+  if (request.method !== 'POST') return jsonResponse({ error: 'Método no permitido.' }, 405);
+
+  const apiKey = Deno.env.get('RESEND_API_KEY');
+  if (!apiKey) return jsonResponse({ error: 'El resumen semanal no está activado: falta configurar la clave de Resend.' }, 503);
+  const from = Deno.env.get('DIGEST_FROM')?.trim() || RESEND_TEST_FROM;
+  const supabase = serviceClient();
+
+  // ---- Tarea programada: a todos los que lo aceptaron y tienen novedades.
+  if (await isCronCall(request, supabase)) {
+    const appUrl = cleanAppUrl(Deno.env.get('APP_URL'));
+    const { data, error } = await supabase.rpc('weekly_digest_rows');
+    if (error) return jsonResponse({ error: `Error leyendo el resumen: ${error.message}` }, 500);
+    const rows = (data ?? []) as DigestRow[];
+    let sent = 0;
+    let skipped = 0;
+    const failures: string[] = [];
+    for (const row of rows) {
+      if (!hasNews(row)) {
+        skipped++;
+        continue;
+      }
+      const result = await sendEmail(apiKey, from, row.email, renderDigest(row, appUrl));
+      if (result.ok) sent++;
+      else failures.push(`${row.user_id}: ${result.status} ${result.message.slice(0, 120)}`);
+      // El plan gratuito de Resend admite unas 2 solicitudes por segundo.
+      await new Promise((resolve) => setTimeout(resolve, 600));
+    }
+    if (failures.length) console.error('Resumen semanal con fallos', failures.slice(0, 20));
+    return jsonResponse({ candidates: rows.length, sent, skipped, failed: failures.length });
   }
 
-  const supabase = createClient(env('SUPABASE_URL'), env('SUPABASE_SERVICE_ROLE_KEY'), { auth: { persistSession: false } });
+  // ---- Prueba desde la consola: solo el administrador que la pide.
+  const authorization = request.headers.get('Authorization') ?? '';
+  if (!authorization.startsWith('Bearer ')) return jsonResponse({ error: 'No autorizado.' }, 401);
+  const userClient = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '', {
+    global: { headers: { Authorization: authorization } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+  const { data: userData, error: userError } = await userClient.auth.getUser();
+  const user = userData?.user;
+  if (userError || !user) return jsonResponse({ error: 'Inicia sesión para continuar.' }, 401);
+  const { data: admin } = await userClient.rpc('is_admin');
+  if (admin !== true) return jsonResponse({ error: 'Solo la administración puede enviar resúmenes de prueba.' }, 403);
+
+  // Deja anotada la dirección del proyecto para la tarea programada de los lunes (Vault).
+  const projectUrl = (Deno.env.get('SUPABASE_URL') ?? '').replace(/\/+$/, '');
+  if (projectUrl) {
+    const { error: urlError } = await supabase.rpc('remember_project_url', { url: projectUrl });
+    if (urlError) console.error('No se pudo guardar la dirección del proyecto', urlError.message);
+  }
+
   const { data, error } = await supabase.rpc('weekly_digest_rows');
-  if (error) return new Response(`Error leyendo el resumen: ${error.message}`, { status: 500 });
-
-  const rows = (data ?? []) as DigestRow[];
-  const appUrl = env('APP_URL').replace(/\/$/, '');
-  let sent = 0;
-  const failures: string[] = [];
-
-  for (const row of rows) {
-    // Sin novedades no se envía nada (no molestar).
-    if (!row.new_reports && !row.resolved_reports && !row.my_updates && !row.upcoming_events) continue;
-    const { subject, html, text } = render(row, appUrl);
-    const response = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${env('RESEND_API_KEY')}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: env('DIGEST_FROM'), to: [row.email], subject, html, text }),
-    });
-    if (response.ok) sent++;
-    else failures.push(`${row.user_id}: ${response.status}`);
-    // Resend permite unas 2 solicitudes por segundo en el plan gratuito.
-    await new Promise((resolve) => setTimeout(resolve, 600));
+  if (error) return jsonResponse({ error: `Error leyendo el resumen: ${error.message}` }, 500);
+  const row = ((data ?? []) as DigestRow[]).find((item) => item.user_id === user.id);
+  if (!row) {
+    return jsonResponse({ error: 'Activa “Resumen semanal por correo” en tu perfil (Privacidad y avisos) y confirma tu correo para recibirlo.' }, 409);
   }
-
-  return Response.json({ candidates: rows.length, sent, failures });
+  const appUrl = cleanAppUrl(Deno.env.get('APP_URL')) || cleanAppUrl(request.headers.get('Origin'));
+  const result = await sendEmail(apiKey, from, row.email, renderDigest(row, appUrl, true));
+  if (!result.ok) {
+    console.error('Resend respondió con error', result.status, result.message.slice(0, 300));
+    return jsonResponse({ error: resendErrorMessage(result.status, result.message) }, 502);
+  }
+  return jsonResponse({ sent: 1, to: row.email });
 });

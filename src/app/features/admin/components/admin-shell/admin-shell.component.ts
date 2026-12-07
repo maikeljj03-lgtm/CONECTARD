@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
 import { ActivationEnd, NavigationEnd, Router } from '@angular/router';
+import { NavController } from '@ionic/angular/lazy';
 import { Subscription, filter } from 'rxjs';
 import type { AdminDashboard } from '../../../../core/models/admin.model';
 import { AdminService } from '../../../../core/services/admin.service';
@@ -25,6 +26,7 @@ interface NavItem {
 export class AdminShellComponent implements OnInit, OnDestroy {
   private readonly admin = inject(AdminService);
   private readonly router = inject(Router);
+  private readonly nav = inject(NavController);
   private readonly auth = inject(AuthService);
   private readonly roles = inject(RolesService);
   private readonly notifications = inject(NotificationsService);
@@ -92,7 +94,8 @@ export class AdminShellComponent implements OnInit, OnDestroy {
     await this.notifications.stop().catch(() => undefined);
     await this.auth.signOut();
     this.roles.clearCache();
-    await this.router.navigateByUrl('/landing', { replaceUrl: true });
+    // Raíz nueva: Ionic descarta las páginas en memoria (la siguiente cuenta no ve datos de esta).
+    await this.nav.navigateRoot('/landing', { replaceUrl: true });
   }
 
   private async loadQueues(): Promise<void> {

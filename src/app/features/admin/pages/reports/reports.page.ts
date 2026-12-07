@@ -1,3 +1,4 @@
+import { dateLocale } from '../../../../core/i18n/i18n';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { REPORT_CATEGORIES, REPORT_STATUS_LABELS } from '../../../../core/constants/catalogs';
@@ -311,8 +312,8 @@ export class AdminReportsPage implements OnInit {
         { header: 'Asignación', value: (r) => (r.assignment_mode === 'manual' ? 'Manual' : 'Automática') },
         { header: 'Posible duplicado de', value: (r) => (r.possible_duplicate_of ? r.duplicate_title ?? r.possible_duplicate_of : '') },
         { header: 'Fotos sospechosas', value: (r) => r.suspicious_media },
-        { header: 'Creado', value: (r) => new Date(r.created_at).toLocaleString('es-DO') },
-        { header: 'Último cambio de estado', value: (r) => new Date(r.status_updated_at).toLocaleString('es-DO') },
+        { header: 'Creado', value: (r) => new Date(r.created_at).toLocaleString(dateLocale()) },
+        { header: 'Último cambio de estado', value: (r) => new Date(r.status_updated_at).toLocaleString(dateLocale()) },
       ]);
       downloadCsv(csvFilename('reportes'), csv);
     } catch (error) {

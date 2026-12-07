@@ -54,6 +54,24 @@ export class EventFormPage implements OnInit {
     capacity: ['' as string | number],
   });
 
+  /** Ya se guardó: si la persona vuelve a esta pantalla, empieza con el formulario limpio. */
+  private saved = false;
+
+  ionViewWillEnter(): void {
+    if (!this.saved) return;
+    this.saved = false;
+    this.form.reset();
+    this.linked = [];
+    this.results = [];
+    this.search = '';
+    this.previousReportIds = [];
+    this.blocked = '';
+    this.message = '';
+    this.loading = true;
+    this.changeDetector.markForCheck();
+    void this.ngOnInit();
+  }
+
   get isEdit(): boolean {
     return !!this.eventId;
   }
@@ -206,9 +224,11 @@ export class EventFormPage implements OnInit {
       const ids = this.linked.map((report) => report.id);
       if (this.eventId) {
         await this.eventsService.update(this.eventId, input, ids, this.previousReportIds);
+        this.saved = true;
         await this.router.navigate(['/jornadas', this.eventId]);
       } else {
         const id = await this.eventsService.create(input, ids);
+        this.saved = true;
         await this.router.navigate(['/jornadas', id]);
       }
     } catch (error) {

@@ -1,3 +1,5 @@
+import { dateLocale } from '../i18n/i18n';
+
 // Distancias y tiempos relativos para listas de reportes (RF-23: ordenar por cercanía y fecha).
 
 export interface LatLng {
@@ -34,7 +36,7 @@ export function timeAgo(iso: string, now: Date = new Date()): string {
   const days = Math.floor(hours / 24);
   if (days === 1) return 'Ayer';
   if (days < 7) return `Hace ${days} días`;
-  return date.toLocaleDateString('es-DO', { day: 'numeric', month: 'short', ...(date.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
+  return date.toLocaleDateString(dateLocale(), { day: 'numeric', month: 'short', ...(date.getFullYear() !== now.getFullYear() ? { year: 'numeric' } : {}) });
 }
 
 /** Saludo según la hora local. */

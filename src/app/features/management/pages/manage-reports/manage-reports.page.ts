@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, ViewChild, inject } from '@angular/core';
 import { REPORT_CATEGORIES, REPORT_STATUS_LABELS } from '../../../../core/constants/catalogs';
 import {
   STATUS_DESCRIPTIONS, allowedNextStatuses, statusNeedsEvidence, statusNeedsNote,
@@ -10,6 +10,7 @@ import { ReportMediaService } from '../../../../core/services/report-media.servi
 import { ReportsService } from '../../../../core/services/reports.service';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { timeAgo } from '../../../../core/utils/geo';
+import { MediaPickerComponent } from '../../../../shared/components/media-picker/media-picker.component';
 import type { ProcessedMedia } from '../../../../core/utils/media';
 import { STATUS_COLORS } from '../../../../shared/components/community-scene/community-scene.component';
 
@@ -52,6 +53,7 @@ export class ManageReportsPage implements OnInit {
   target: ReportStatus | null = null;
   note = '';
   newEvidence: ProcessedMedia[] = [];
+  @ViewChild(MediaPickerComponent) private evidencePicker?: MediaPickerComponent;
   evidenceProcessing = false;
   evidence: (ReportEvidence & { url: string | null })[] = [];
   loadingEvidence = false;
@@ -181,7 +183,7 @@ export class ManageReportsPage implements OnInit {
   /** Aplica el cambio de estado; si es "Resuelto", sube antes las fotos de evidencia. */
   async apply(report: PublicReport): Promise<void> {
     const status = this.target;
-    if (!status) return;
+    if (!status || this.saving) return;
     if (this.needsNote(status) && !this.note.trim()) {
       this.actionError = 'Escribe el motivo del rechazo: la persona que reportó lo verá.';
       return;
@@ -200,6 +202,13 @@ export class ManageReportsPage implements OnInit {
     try {
       if (this.needsEvidence(status) && this.newEvidence.length) {
         const result = await this.media.uploadEvidence(report.id, this.newEvidence);
+        // Lo que ya subió no se vuelve a subir si el cambio de estado falla y se reintenta.
+        const failed = result.failed.map((index) => this.newEvidence[index]).filter(Boolean);
+        if (result.evidence.length) {
+          this.evidencePicker?.clear();
+          this.newEvidence = failed;
+          await this.loadEvidence(report);
+        }
         if (result.failed.length && !result.evidence.length && !this.evidence.length) {
           throw result.firstError ?? new Error('No se pudo subir la evidencia.');
         }

@@ -1,3 +1,4 @@
+import { dateLocale } from '../../../../core/i18n/i18n';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { REPORT_STATUS_LABELS, ROLE_LABELS } from '../../../../core/constants/catalogs';
@@ -95,7 +96,7 @@ export class AdminAuditPage implements OnInit {
     try {
       const all = await this.admin.audit({ action: this.action, target: this.target, limit: 500, offset: 0 });
       downloadCsv(csvFilename('auditoria'), toCsv(all, [
-        { header: 'Fecha', value: (e) => new Date(e.created_at).toLocaleString('es-DO') },
+        { header: 'Fecha', value: (e) => new Date(e.created_at).toLocaleString(dateLocale()) },
         { header: 'Administrador', value: (e) => e.actor_name },
         { header: 'Acción', value: (e) => this.labels[e.action] },
         { header: 'Sobre', value: (e) => e.target_label },

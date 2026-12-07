@@ -37,6 +37,12 @@ export class VerifyCertificatePage implements OnInit {
   readonly hoursLabel = hoursLabel;
   readonly period = activityPeriod;
 
+  /** La sesión pudo cambiar mientras la página estaba en memoria: cabecera de visitante o de la app. */
+  ionViewWillEnter(): void {
+    this.signedIn = !!this.auth.getCachedCurrentUser();
+    this.changeDetector.markForCheck();
+  }
+
   async ngOnInit(): Promise<void> {
     this.signedIn = !!this.auth.getCachedCurrentUser();
     const code = this.route.snapshot.paramMap.get('codigo');

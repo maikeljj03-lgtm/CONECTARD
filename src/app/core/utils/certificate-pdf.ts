@@ -1,16 +1,17 @@
 import type { Certificate } from '../services/platform.service';
+import { dateLocale } from '../i18n/i18n';
 
 /** Texto de un período de actividad: "del 3 de marzo al 20 de mayo de 2027". */
 export function activityPeriod(first: string | null, last: string | null): string {
   if (!first || !last) return '';
-  const format = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString('es-DO', { day: 'numeric', month: 'long', year: 'numeric' });
+  const format = (iso: string) => new Date(`${iso}T12:00:00`).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
   return first === last ? `el ${format(first)}` : `del ${format(first)} al ${format(last)}`;
 }
 
 /** "15 horas", "1 hora", "2.5 horas". */
 export function hoursLabel(hours: number): string {
   const value = Math.round(hours * 10) / 10;
-  return `${value.toLocaleString('es-DO')} ${value === 1 ? 'hora' : 'horas'}`;
+  return `${value.toLocaleString(dateLocale())} ${value === 1 ? 'hora' : 'horas'}`;
 }
 
 /**
@@ -86,7 +87,7 @@ export async function downloadCertificatePdf(certificate: Certificate, verifyUrl
   });
 
   // Código y verificación.
-  const issued = new Date(certificate.issued_at).toLocaleDateString('es-DO', { day: 'numeric', month: 'long', year: 'numeric' });
+  const issued = new Date(certificate.issued_at).toLocaleDateString(dateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
   doc.setFontSize(11);
   doc.setTextColor(78, 95, 97);
   doc.text(`Emitida el ${issued}.`, center, 160, { align: 'center' });

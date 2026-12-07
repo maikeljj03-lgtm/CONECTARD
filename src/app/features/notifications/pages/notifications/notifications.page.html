@@ -18,14 +18,26 @@
           <strong>Avisos en este dispositivo</strong>
           <small>
             @if (notifications.browserBlocked) { El navegador los tiene bloqueados. Actívalos desde la configuración del sitio (ícono del candado junto a la dirección). }
+            @else if (browserEnabled && pushActive) { Activos: te avisamos aunque ConectaRD esté cerrado. }
             @else if (browserEnabled) { Activos: te avisamos aunque estés en otra pestaña o ventana. }
-            @else { Recibe un aviso del sistema cuando cambie el estado de tus reportes, aunque estés en otra pestaña. }
+            @else { Recibe un aviso en tu teléfono o computadora cuando cambie el estado de tus reportes, aunque ConectaRD esté cerrado. }
           </small>
         </div>
         <label class="switch" [attr.title]="browserEnabled ? 'Desactivar' : 'Activar'">
           <input type="checkbox" [checked]="browserEnabled" (change)="toggleBrowser()" [disabled]="notifications.browserBlocked" aria-label="Avisos del navegador" />
           <span></span>
         </label>
+        @if (pushNote) { <p class="browser-card__note">{{ pushNote }}</p> }
+        @if (browserEnabled && pushActive) {
+          <div class="browser-card__test">
+            <button type="button" class="btn btn--ghost btn--sm" (click)="sendTest()" [disabled]="testing">
+              <app-icon name="bell"></app-icon> {{ testing ? 'Enviando…' : 'Enviar un aviso de prueba' }}
+            </button>
+            @if (testResult) {
+              <small [class.is-error]="!testResult.ok" [attr.role]="testResult.ok ? 'status' : 'alert'">{{ testResult.text }}</small>
+            }
+          </div>
+        }
       </div>
     }
 

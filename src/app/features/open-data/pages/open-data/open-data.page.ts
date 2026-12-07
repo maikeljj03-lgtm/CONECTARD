@@ -32,6 +32,12 @@ export class OpenDataPage implements OnInit {
   copied = '';
   endpoints: Endpoint[] = [];
 
+  /** La sesión pudo cambiar mientras la página estaba en memoria: cabecera de visitante o de la app. */
+  ionViewWillEnter(): void {
+    this.signedIn = !!this.auth.getCachedCurrentUser();
+    this.changeDetector.markForCheck();
+  }
+
   async ngOnInit(): Promise<void> {
     this.signedIn = !!this.auth.getCachedCurrentUser();
     try {

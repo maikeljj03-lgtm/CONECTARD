@@ -2,10 +2,27 @@ import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angula
 import { Subscription } from 'rxjs';
 import { NOTIFICATION_ICONS, type AppNotification } from '../../../../core/models/engagement.model';
 import { NotificationsService } from '../../../../core/services/notifications.service';
+import type { PushSetupResult } from '../../../../core/services/push.service';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { timeAgo } from '../../../../core/utils/geo';
 
 type Filter = 'todas' | 'sin_leer';
+
+/** Explica por qué no quedaron activos los avisos con la app cerrada (los avisos con la app abierta sí funcionan). */
+export function pushNoteFor(result: PushSetupResult | null): string {
+  switch (result) {
+    case 'unsupported':
+      return 'Este navegador solo avisa mientras ConectaRD está abierto. Para recibir avisos con la app cerrada, instálala (en iPhone: Compartir → Agregar a inicio).';
+    case 'not-configured':
+      return 'Los avisos con la app cerrada aún no están activados en el servidor. Mientras tanto te avisamos con la app abierta.';
+    case 'denied':
+      return 'El navegador no permitió los avisos con la app cerrada.';
+    case 'error':
+      return 'No se pudieron activar los avisos con la app cerrada. Te avisamos con la app abierta; inténtalo de nuevo más tarde.';
+    default:
+      return '';
+  }
+}
 
 /** Centro de notificaciones (RF-36) y activación de avisos del navegador (RF-34). */
 @Component({
@@ -26,9 +43,15 @@ export class NotificationsPage implements OnInit, OnDestroy {
   filter: Filter = 'todas';
   error = '';
   browserEnabled = false;
+  /** Avisos con la app cerrada activos en este dispositivo (RF-34). */
+  pushActive = false;
+  pushNote = '';
+  testing = false;
+  testResult: { ok: boolean; text: string } | null = null;
 
   async ngOnInit(): Promise<void> {
     this.browserEnabled = this.notifications.browserEnabled;
+    this.pushActive = this.notifications.pushActive;
     this.subscriptions.add(this.notifications.items$.subscribe((items) => {
       this.items = items;
       this.changeDetector.markForCheck();
@@ -40,6 +63,7 @@ export class NotificationsPage implements OnInit, OnDestroy {
     try {
       await this.notifications.start();
       await this.notifications.refresh();
+      this.pushActive = this.notifications.pushActive;
     } catch (error) {
       this.error = friendlyDataError(error);
     } finally {
@@ -74,13 +98,30 @@ export class NotificationsPage implements OnInit, OnDestroy {
   }
 
   async toggleBrowser(): Promise<void> {
+    this.testResult = null;
+    this.pushNote = '';
     if (this.browserEnabled) {
-      this.notifications.disableBrowser();
       this.browserEnabled = false;
+      this.pushActive = false;
+      this.changeDetector.markForCheck();
+      await this.notifications.disableBrowser();
     } else {
       this.browserEnabled = await this.notifications.enableBrowser();
+      this.pushActive = this.notifications.pushActive;
       if (!this.browserEnabled) this.error = 'El navegador no dio permiso para mostrar avisos. Puedes activarlo en la configuración del sitio (ícono del candado).';
+      else this.pushNote = pushNoteFor(this.notifications.lastPushResult);
     }
+    this.changeDetector.markForCheck();
+  }
+
+  async sendTest(): Promise<void> {
+    if (this.testing) return;
+    this.testing = true;
+    this.testResult = null;
+    this.changeDetector.markForCheck();
+    const problem = await this.notifications.sendTestPush().catch(() => 'No se pudo enviar el aviso de prueba.');
+    this.testResult = problem ? { ok: false, text: problem } : { ok: true, text: 'Aviso enviado. Si no lo ves, revisa que el sistema permita las notificaciones del navegador.' };
+    this.testing = false;
     this.changeDetector.markForCheck();
   }
 }

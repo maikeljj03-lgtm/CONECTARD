@@ -75,6 +75,8 @@ export class RankingPage implements OnInit {
 
   /** Ionic deja la página en memoria: al volver a ella se recargan los datos (la primera vez ya cargó ngOnInit). */
   ionViewWillEnter(): void {
+    // La sesión pudo cambiar mientras la página estaba en memoria (por ejemplo, inició sesión desde otra pantalla).
+    this.signedIn = !!this.auth.getCachedCurrentUser();
     if (this.viewEntered) void this.load();
     this.viewEntered = true;
   }

@@ -1,8 +1,29 @@
 .browser-card {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 14px;
   margin-bottom: 18px;
+}
+
+// Nota y prueba de los avisos con la app cerrada (RF-34): ocupan toda la fila, bajo el texto.
+.browser-card__note,
+.browser-card__test {
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: 58px;
+}
+.browser-card__note { color: var(--crd-text-3); font-size: 13px; line-height: 1.45; }
+.browser-card__test {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  small { color: var(--crd-success-text); font-size: 13px; line-height: 1.45; }
+  small.is-error { color: var(--crd-danger-text); }
+}
+@media (max-width: 520px) {
+  .browser-card__note, .browser-card__test { padding-left: 0; }
 }
 
 .browser-card__icon {

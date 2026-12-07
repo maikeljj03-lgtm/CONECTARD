@@ -140,3 +140,22 @@
   .stats { grid-template-columns: 1fr 1fr; }
   .bars li { grid-template-columns: minmax(0, 110px) 1fr 32px; }
 }
+
+// Resumen semanal por correo (RF-35)
+.dash-digest { margin-top: 16px; }
+.dash-digest__actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.dash-digest__result {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--crd-teal-line);
+  border-radius: 12px;
+  background: var(--crd-teal-soft);
+  color: var(--crd-success-text);
+  font-size: 13px;
+  line-height: 1.45;
+  app-icon { flex: none; margin-top: 2px; }
+  &.is-error { border-color: var(--crd-danger-line); background: var(--crd-danger-soft); color: var(--crd-danger-text); }
+}

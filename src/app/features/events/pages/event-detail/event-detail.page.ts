@@ -1,3 +1,4 @@
+import { dateLocale } from '../../../../core/i18n/i18n';
 import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { toDataURL } from 'qrcode';
@@ -87,6 +88,40 @@ export class EventDetailPage implements OnInit {
     if (code && this.event) await this.checkIn(code);
   }
 
+  private viewEntered = false;
+
+  /** Al volver a la jornada (por ejemplo, después de editarla) se recargan sus datos. */
+  ionViewWillEnter(): void {
+    if (this.viewEntered && this.event) void this.refreshEvent();
+    this.viewEntered = true;
+  }
+
+  private async refreshEvent(): Promise<void> {
+    const id = this.event?.id;
+    if (!id) return;
+    // La persona pudo iniciar sesión desde aquí (por ejemplo, al escanear el QR sin sesión).
+    const wasSignedIn = this.signedIn;
+    this.signedIn = !!this.auth.getCachedCurrentUser();
+    if (this.signedIn && !wasSignedIn) this.role = await this.roles.currentRole().catch(() => null);
+    const code = this.route.snapshot.queryParamMap.get('asistencia');
+    if (code && this.signedIn && this.checkInState === 'login') {
+      await this.checkIn(code);
+      return;
+    }
+    try {
+      const event = await this.eventsService.get(id);
+      if (!event) return;
+      this.event = event;
+      const ids = await this.eventsService.reportIds(id).catch(() => null);
+      if (ids) this.reports = await this.reportsService.listPublicByIds(ids).catch(() => this.reports);
+      if (event.is_organizer || this.role === 'administrator') void this.loadRoster();
+    } catch {
+      // Se queda con lo que ya mostraba.
+    } finally {
+      this.changeDetector.markForCheck();
+    }
+  }
+
   // ---------- Datos ----------
 
   get isOrganizer(): boolean {
@@ -137,7 +172,7 @@ export class EventDetailPage implements OnInit {
   get shareText(): string {
     const e = this.event;
     if (!e) return '';
-    const date = new Date(e.starts_at).toLocaleDateString('es-DO', { weekday: 'long', day: 'numeric', month: 'long' });
+    const date = new Date(e.starts_at).toLocaleDateString(dateLocale(), { weekday: 'long', day: 'numeric', month: 'long' });
     return `${e.title}: ${date} en ${e.location_name}. ¡Súmate como voluntario!`;
   }
 

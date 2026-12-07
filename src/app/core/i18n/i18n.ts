@@ -44,6 +44,11 @@ export function t(key: MessageKey, params?: Record<string, string | number>, lan
   return text;
 }
 
+/** Formato regional de fechas y números para el idioma (el creole usa el de Haití). */
+export function dateLocale(language: Language = active): 'es-DO' | 'en-US' | 'fr-HT' {
+  return language === 'en' ? 'en-US' : language === 'ht' ? 'fr-HT' : 'es-DO';
+}
+
 /** Atributo lang del documento según el idioma (para lectores de pantalla, RF-54). */
 export function applyDocumentLanguage(language: Language = active): void {
   document.documentElement.lang = language === 'es' ? 'es-DO' : language;

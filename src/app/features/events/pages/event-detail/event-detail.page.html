@@ -58,7 +58,7 @@
           </header>
 
           <dl class="event-facts">
-            <div><dt><app-icon name="clock"></app-icon> Cuándo</dt><dd>{{ event.starts_at | date: "EEEE d 'de' MMMM, h:mm a" }} – {{ event.ends_at | date: 'h:mm a' }}</dd></div>
+            <div><dt><app-icon name="clock"></app-icon> Cuándo</dt><dd>{{ event.starts_at | date: 'fullDate' }}, {{ event.starts_at | date: 'shortTime' }} – {{ event.ends_at | date: 'shortTime' }}</dd></div>
             <div><dt><app-icon name="map-pin"></app-icon> Dónde</dt><dd>{{ place }} @if (directionsUrl) { <a [href]="directionsUrl" target="_blank" rel="noopener noreferrer">Cómo llegar</a> }</dd></div>
           </dl>
 

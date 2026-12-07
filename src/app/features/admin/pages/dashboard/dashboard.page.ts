@@ -34,6 +34,10 @@ export class AdminDashboardPage implements OnInit {
   error = '';
   updatedAt: Date | null = null;
 
+  /** RF-35: envío del resumen semanal de prueba. */
+  digestSending = false;
+  digestResult: { ok: boolean; text: string } | null = null;
+
   async ngOnInit(): Promise<void> {
     await this.load();
   }
@@ -49,6 +53,22 @@ export class AdminDashboardPage implements OnInit {
       this.error = friendlyDataError(error);
     } finally {
       this.loading = false;
+      this.changeDetector.markForCheck();
+    }
+  }
+
+  async sendTestDigest(): Promise<void> {
+    if (this.digestSending) return;
+    this.digestSending = true;
+    this.digestResult = null;
+    this.changeDetector.markForCheck();
+    try {
+      const to = await this.admin.sendTestDigest();
+      this.digestResult = { ok: true, text: `Listo: te enviamos el resumen de prueba a ${to}. Revisa también la carpeta de spam.` };
+    } catch (error) {
+      this.digestResult = { ok: false, text: error instanceof Error ? error.message : 'No se pudo enviar el resumen de prueba.' };
+    } finally {
+      this.digestSending = false;
       this.changeDetector.markForCheck();
     }
   }

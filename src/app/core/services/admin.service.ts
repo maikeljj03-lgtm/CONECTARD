@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js';
 import type {
   AdminDashboard, AdminInstitution, AdminReportRow, AdminUserDetail, AdminUserRow, AssignmentFilter, AuditAction, AuditEntry,
   CadastralImportResult, CadastralSummary, IotDevice, MediaFlag, NewIotDevice, SatisfactionRow, UserSort, UserStateFilter,
@@ -11,6 +12,28 @@ import { AuthService } from './auth.service';
 @Injectable({ providedIn: 'root' })
 export class AdminService {
   private readonly auth = inject(AuthService);
+
+  /** RF-35: envía el resumen semanal solo al administrador que lo pide (para probarlo). Devuelve el correo. */
+  async sendTestDigest(): Promise<string> {
+    const client = await this.auth.supabase();
+    const { data, error } = await client.functions.invoke<{ sent: number; to: string }>('weekly-digest', { body: { test: true } });
+    if (!error && data) return data.to;
+    if (error instanceof FunctionsHttpError || error instanceof FunctionsRelayError) {
+      const response = error.context instanceof Response ? error.context : undefined;
+      let message = '';
+      try {
+        const payload = (await response?.json()) as { error?: string; message?: string } | undefined;
+        message = payload?.error ?? payload?.message ?? '';
+      } catch {
+        message = '';
+      }
+      if (response?.status === 404 || /requested function was not found/i.test(message)) {
+        throw new Error('La función weekly-digest aún no está publicada en Supabase.');
+      }
+      throw new Error(message || 'No se pudo enviar el resumen de prueba.');
+    }
+    throw new Error('No pudimos conectar con el servidor. Revisa tu conexión.');
+  }
 
   async dashboard(): Promise<AdminDashboard> {
     const client = await this.auth.supabase();

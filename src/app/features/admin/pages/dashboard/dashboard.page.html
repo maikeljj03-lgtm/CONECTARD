@@ -176,6 +176,25 @@
       </section>
     </div>
 
+    <!-- ================= Resumen semanal por correo (RF-35) ================= -->
+    <section class="card dash-card dash-digest">
+      <header class="dash-card__head">
+        <h2>Resumen semanal por correo</h2>
+      </header>
+      <p class="muted small">Cada lunes a las 9:00 a. m. se envía, a quien lo tiene activado en su perfil, lo que pasó en su provincia y en sus reportes. Si alguien no tuvo novedades esa semana, no recibe nada.</p>
+      <div class="dash-digest__actions">
+        <button type="button" class="btn btn--ghost btn--sm" (click)="sendTestDigest()" [disabled]="digestSending">
+          <app-icon name="mail"></app-icon> {{ digestSending ? 'Enviando…' : 'Enviarme un resumen de prueba' }}
+        </button>
+      </div>
+      @if (digestResult) {
+        <p class="dash-digest__result" [class.is-error]="!digestResult.ok" [attr.role]="digestResult.ok ? 'status' : 'alert'">
+          <app-icon [name]="digestResult.ok ? 'check-circle' : 'alert-circle'"></app-icon>
+          <span>{{ digestResult.text }}</span>
+        </p>
+      }
+    </section>
+
     @if (updatedAt) { <p class="muted small dash-updated">Actualizado {{ updatedAt | date: 'h:mm a' }}</p> }
   </div>
 }

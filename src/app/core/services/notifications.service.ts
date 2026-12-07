@@ -4,6 +4,7 @@ import type { RealtimeChannel } from '@supabase/supabase-js';
 import { BehaviorSubject } from 'rxjs';
 import type { AppNotification } from '../models/engagement.model';
 import { AuthService } from './auth.service';
+import { PushService, type PushSetupResult } from './push.service';
 
 const BROWSER_KEY = 'conectard.browser-notifications';
 const PAGE_SIZE = 30;
@@ -17,6 +18,9 @@ export class NotificationsService {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly zone = inject(NgZone);
+  private readonly push = inject(PushService);
+  /** Este dispositivo recibe avisos aunque la app esté cerrada (RF-34, Web Push). */
+  pushActive = false;
 
   /** Últimas notificaciones (las más nuevas primero). */
   readonly items$ = new BehaviorSubject<AppNotification[]>([]);
@@ -41,6 +45,7 @@ export class NotificationsService {
     if (this.channel) await client.removeChannel(this.channel);
     this.channel = undefined;
     this.userId = null;
+    this.pushActive = false;
     this.starting = undefined;
     this.items$.next([]);
     this.unread$.next(0);
@@ -126,15 +131,36 @@ export class NotificationsService {
     } catch {
       // Sin almacenamiento: queda según el permiso del navegador.
     }
+    if (permission === 'granted') this.lastPushResult = await this.enablePush();
     return permission === 'granted';
   }
 
-  disableBrowser(): void {
+  /** Resultado del último intento de activar los avisos con la app cerrada. */
+  lastPushResult: PushSetupResult | null = null;
+
+  async disableBrowser(): Promise<void> {
     try {
       localStorage.setItem(BROWSER_KEY, 'off');
     } catch {
       // Nada que guardar.
     }
+    this.pushActive = false;
+    await this.push.unsubscribe().catch(() => undefined);
+  }
+
+  /** Aviso de prueba con la app cerrada. Devuelve el error o null. */
+  sendTestPush(): Promise<string | null> {
+    return this.push.sendTest();
+  }
+
+  get pushSupported(): boolean {
+    return this.push.supported;
+  }
+
+  private async enablePush(): Promise<PushSetupResult> {
+    const result = await this.push.subscribe().catch((): PushSetupResult => 'error');
+    this.pushActive = result === 'ok';
+    return result;
   }
 
   private async doStart(): Promise<void> {
@@ -143,6 +169,8 @@ export class NotificationsService {
     if (!user) return;
     if (this.userId === user.id && this.channel) return;
     this.userId = user.id;
+    // Si los avisos ya estaban activos en este dispositivo, se renueva la suscripción para esta cuenta.
+    if (this.browserEnabled) void this.enablePush();
     await this.refresh();
     this.channel = client
       .channel(`notifications:${user.id}`)
@@ -157,7 +185,8 @@ export class NotificationsService {
     this.items$.next([item, ...this.items$.value].slice(0, PAGE_SIZE));
     this.unread$.next(this.unread$.value + 1);
     // Aviso del sistema solo si la app no está a la vista (si está a la vista, se ve la campanita).
-    if (this.browserEnabled && document.visibilityState !== 'visible') {
+    // Con Web Push activo, el service worker ya muestra el aviso (evita avisos dobles).
+    if (this.browserEnabled && !this.pushActive && document.visibilityState !== 'visible') {
       try {
         const notice = new Notification(item.title, { body: item.body ?? undefined, icon: '/assets/icon/favicon.png', tag: `crd-${item.id}` });
         notice.onclick = () => this.zone.run(() => {
