@@ -4,6 +4,9 @@ import type { SocialProvider } from '../constants/social-providers';
 import type { RequestedRole } from '../models/profile.model';
 import { PwaService } from './pwa.service';
 import { forgetPushDevice } from '../utils/push';
+import { Browser } from '@capacitor/browser';
+import { Capacitor } from '@capacitor/core';
+import { NATIVE_AUTH_CALLBACK } from '../utils/native-auth';
 
 /** Correo que está esperando el código de acceso (lo leen el guard y la pantalla del código). */
 export const PENDING_LOGIN_EMAIL = 'conectard.pending-login-email';
@@ -258,6 +261,16 @@ export class AuthService {
   /** Registro / inicio de sesión con una red social (RF-01). Al volver, Supabase redirige a /landing. */
   async signInWithProvider(provider: SocialProvider) {
     const client = await this.getClient();
+    if (Capacitor.isNativePlatform()) {
+      // App nativa: el acceso se abre en una pestaña segura del navegador y vuelve con NATIVE_AUTH_CALLBACK
+      // (lo recibe NativeAuthService). Google no permite iniciar sesión dentro de la app.
+      const result = await client.auth.signInWithOAuth({
+        provider,
+        options: { redirectTo: NATIVE_AUTH_CALLBACK, skipBrowserRedirect: true, ...providerOptions(provider) },
+      });
+      if (!result.error && result.data.url) await Browser.open({ url: result.data.url, presentationStyle: 'popover' });
+      return result;
+    }
     return client.auth.signInWithOAuth({
       provider,
       options: {
@@ -265,6 +278,14 @@ export class AuthService {
         ...providerOptions(provider),
       },
     });
+  }
+
+  /** App nativa: cambia el código que trajo el enlace de regreso por la sesión (PKCE). */
+  async completeNativeOAuth(code: string): Promise<void> {
+    const client = await this.getClient();
+    const { data, error } = await client.auth.exchangeCodeForSession(code);
+    if (error) throw error;
+    if (data.user) this.cacheAuthenticatedUser(data.user);
   }
 
   /**

@@ -9,6 +9,7 @@ import { VerificationService } from '../../../../core/services/verification.serv
 import { consumeReturnUrl } from '../../../../core/utils/return-url';
 import { matchingPasswords, nonBlank } from '../../../../shared/validators/form.validators';
 import { AUTH_MODES, AuthMode, PASSWORD_LABELS, PENDING_SIGNUP_EMAIL, ROLE_OPTIONS, RoleOption } from '../../auth.constants';
+import { Capacitor } from '@capacitor/core';
 
 @Component({
   selector: 'app-auth',
@@ -373,6 +374,14 @@ export class AuthPage implements OnInit, OnDestroy {
     try {
       const { error } = await this.auth.signInWithProvider(provider);
       if (error) throw error;
+      if (Capacitor.isNativePlatform()) {
+        // En la app nativa el acceso sigue en el navegador: al terminar, la app vuelve sola.
+        if (this.oauthRequestTimer) clearTimeout(this.oauthRequestTimer);
+        this.oauthRequestTimer = undefined;
+        this.oauthBusy = null;
+        this.notice = `Completa el acceso con ${label} en la ventana que se abrió. Al terminar volverás a ConectaRD.`;
+        this.refreshView();
+      }
     } catch (error) {
       this.message = this.friendlyError(error, label);
       this.oauthBusy = null;

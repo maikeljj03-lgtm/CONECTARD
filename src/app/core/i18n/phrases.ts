@@ -486,6 +486,7 @@ export const PHRASES: readonly Phrase[] = [
   ['otro', 'other', 'lòt'],
   ['Avisos en esta app', 'Notifications in this app', 'Avi nan aplikasyon sa a'],
   ['Aquí verás al instante los cambios de tus reportes mientras ConectaRD está abierta. Para recibir avisos con la app cerrada, abre ConectaRD en el navegador del teléfono, instálala desde ahí y activa los avisos.', 'Here you will instantly see changes to your reports while ConectaRD is open. To get notifications with the app closed, open ConectaRD in your phone\'s browser, install it from there and turn on notifications.', 'Isit la w ap wè touswit chanjman nan rapò w yo pandan ConectaRD louvri. Pou resevwa avi lè aplikasyon an fèmen, louvri ConectaRD nan navigatè telefòn ou, enstale l la epi aktive avi yo.'],
+  ['Completa el acceso con {0} en la ventana que se abrió. Al terminar volverás a ConectaRD.', 'Finish signing in with {0} in the window that opened. When you are done you will return to ConectaRD.', 'Fini konekte ak {0} nan fenèt ki louvri a. Lè w fini w ap retounen nan ConectaRD.'],
   ['Reporta problemas, apoya los de tus vecinos y sigue su solución.', 'Report problems, support your neighbors\' reports and follow their solution.', 'Rapòte pwoblèm, sipòte pa vwazen w yo epi swiv solisyon yo.'],
   ['Súmate a soluciones y jornadas. Ideal para horas de servicio social.', 'Join solutions and community days. Ideal for community service hours.', 'Patisipe nan solisyon ak jounen travay. Bon pou èdtan sèvis sosyal.'],
   ['Con revisión', 'Needs review', 'Ak revizyon'],

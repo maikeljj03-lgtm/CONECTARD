@@ -3,6 +3,7 @@ import { Subscription } from 'rxjs';
 import { applyDocumentLanguage } from './core/i18n/i18n';
 import { PreferencesService } from './core/services/preferences.service';
 import { PwaService } from './core/services/pwa.service';
+import { NativeAuthService } from './core/services/native-auth.service';
 
 @Component({
   selector: 'app-root',
@@ -15,12 +16,15 @@ export class AppComponent implements OnDestroy {
   // Crear el servicio de preferencias aplica el tema guardado (RF-49).
   private readonly preferences = inject(PreferencesService);
   private readonly pwa = inject(PwaService);
+  // App nativa: escucha el regreso del inicio de sesión con Google (com.conectard.app://auth/callback).
+  private readonly nativeAuth = inject(NativeAuthService);
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly subscription: Subscription;
   online = true;
 
   constructor() {
     applyDocumentLanguage(this.preferences.language);
+    this.nativeAuth.start();
     this.subscription = this.pwa.online$.subscribe((online) => {
       this.online = online;
       this.changeDetector.markForCheck();

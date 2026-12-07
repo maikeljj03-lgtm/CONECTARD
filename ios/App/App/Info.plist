@@ -6,6 +6,17 @@
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>es</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.conectard.app</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.conectard.app</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSCameraUsageDescription</key>
 	<string>ConectaRD usa la cámara para tomar fotos y videos de los problemas que reportas y para escanear el código QR de las jornadas.</string>
 	<key>NSMicrophoneUsageDescription</key>
