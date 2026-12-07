@@ -65,7 +65,7 @@
 
       <!-- Acciones: página completa (apoyar, comentar, sumarse), compartir (RF-31) y mapa -->
       <div class="sheet__actions">
-        <a class="sheet__primary" [routerLink]="['/reporte', report.id]" (click)="closed.emit()"><app-icon name="message"></app-icon> Ver reporte completo</a>
+        <a class="sheet__primary" [routerLink]="['/reporte', report.id]"><app-icon name="message"></app-icon> Ver reporte completo</a>
         <app-share-button [path]="'/reporte/' + report.id" [title]="report.title" [text]="shareText" [compact]="true"></app-share-button>
         @if (showMapAction) {
           <button type="button" class="sheet__action" (click)="showOnMap.emit(report)"><app-icon name="map"></app-icon> Mapa</button>

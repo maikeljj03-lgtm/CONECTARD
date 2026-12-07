@@ -4,7 +4,7 @@ import {
 import { ActivatedRoute, Router } from '@angular/router';
 import * as L from 'leaflet';
 import { REPORT_CATEGORIES, REPORT_STATUS_LABELS } from '../../../../core/constants/catalogs';
-import { DR_MAP_VIEW, DR_PROVINCES } from '../../../../core/constants/geography';
+import { DR_MAP_VIEW, DR_PROVINCES, isInsideDominicanRepublic } from '../../../../core/constants/geography';
 import type { PublicReport, ReportStatus } from '../../../../core/models/report.model';
 import { AuthService } from '../../../../core/services/auth.service';
 import { ReportMediaService } from '../../../../core/services/report-media.service';
@@ -144,8 +144,9 @@ export class ExplorePage implements OnInit, AfterViewInit, OnDestroy {
 
   /** Reportes que cuentan para el mapa de calor: problemas sin resolver, salvo que se filtre otro estado. */
   get heatReports(): PublicReport[] {
-    if (this.filters.status) return this.reports;
-    return this.reports.filter((report) => report.status !== 'resuelto' && report.status !== 'rechazado');
+    const reportsWithCoordinates = this.reports.filter(hasMapCoordinates);
+    if (this.filters.status) return reportsWithCoordinates;
+    return reportsWithCoordinates.filter((report) => report.status !== 'resuelto' && report.status !== 'rechazado');
   }
 
   get municipalitySuggestions(): string[] {
@@ -170,6 +171,11 @@ export class ExplorePage implements OnInit, AfterViewInit, OnDestroy {
     this.signedIn = !!this.auth.getCachedCurrentUser();
     if (this.viewEntered) void this.load();
     this.viewEntered = true;
+    this.syncListModeClass();
+  }
+
+  ionViewWillLeave(): void {
+    document.body.classList.remove('explore-list-mode');
   }
 
   async ngOnInit(): Promise<void> {
@@ -194,6 +200,7 @@ export class ExplorePage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    document.body.classList.remove('explore-list-mode');
     this.destroyed = true;
     if (this.searchTimer) clearTimeout(this.searchTimer);
     if (this.toastTimer) clearTimeout(this.toastTimer);
@@ -260,7 +267,7 @@ export class ExplorePage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   distanceTo(report: PublicReport): number | null {
-    return this.location ? distanceKm(this.location, toLatLng(report)) : null;
+    return this.location && hasMapCoordinates(report) ? distanceKm(this.location, toLatLng(report)) : null;
   }
 
   private debouncedLoad(): void {
@@ -401,7 +408,9 @@ export class ExplorePage implements OnInit, AfterViewInit, OnDestroy {
   /** Centra el mapa en el reporte y abre su vista previa (RF-21). */
   focus(report: PublicReport, fromLink: boolean): void {
     this.selected = report;
-    if (this.map) {
+    // El mapa está en display:none en la vista de lista móvil: usar flyTo mientras
+    // está oculto hace que Leaflet calcule el centro como NaN y aborta el enlace.
+    if (this.map && this.mobileView === 'mapa' && hasMapCoordinates(report)) {
       // Lo bastante cerca para que el reporte se vea fuera de su grupo.
       const zoom = Math.max(this.map.getZoom(), fromLink ? CLUSTER_MAX_ZOOM + 2 : CLUSTER_MAX_ZOOM + 1);
       this.map.flyTo([report.latitude, report.longitude], zoom, { duration: .6 });
@@ -456,7 +465,12 @@ export class ExplorePage implements OnInit, AfterViewInit, OnDestroy {
 
   showMobile(view: 'mapa' | 'lista'): void {
     this.mobileView = view;
+    this.syncListModeClass();
     if (view === 'mapa') setTimeout(() => this.map?.invalidateSize(), 0);
+  }
+
+  private syncListModeClass(): void {
+    document.body.classList.toggle('explore-list-mode', this.mobileView === 'lista');
   }
 
   private initMap(): void {
@@ -512,7 +526,7 @@ export class ExplorePage implements OnInit, AfterViewInit, OnDestroy {
     if (this.mode === 'calor' && zoom <= CLUSTER_MAX_ZOOM) return;
 
     const shouldCluster = zoom <= CLUSTER_MAX_ZOOM;
-    const points = this.reports.map((report) => {
+    const points = this.reports.filter(hasMapCoordinates).map((report) => {
       const point = map.project([report.latitude, report.longitude], zoom);
       return { item: report, x: point.x, y: point.y };
     });
@@ -559,6 +573,12 @@ export class ExplorePage implements OnInit, AfterViewInit, OnDestroy {
 
 function toLatLng(report: PublicReport): LatLng {
   return { lat: report.latitude, lng: report.longitude };
+}
+
+function hasMapCoordinates(report: PublicReport): boolean {
+  return Number.isFinite(report.latitude)
+    && Number.isFinite(report.longitude)
+    && isInsideDominicanRepublic(report.latitude, report.longitude);
 }
 
 function toDateInput(date: Date): string {

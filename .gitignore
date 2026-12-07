@@ -23,6 +23,13 @@ log.txt
 /platforms
 /plugins
 
+# Capacitor native build artifacts (keep the native projects tracked)
+/android/.gradle
+/android/**/build
+/ios/Pods
+/ios/App/DerivedData
+/ios/App/build
+
 # Compiled output
 /dist
 /tmp

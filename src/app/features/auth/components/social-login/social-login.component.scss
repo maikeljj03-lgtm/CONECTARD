@@ -31,7 +31,8 @@
 // Google: variante clara oficial.
 .social-btn--google {
   border-color: #747775;
-  background: var(--crd-surface);
+  // El botón Google mantiene fondo blanco en ambos temas para conservar contraste.
+  background: #fff;
   color: #1f1f1f;
   &:hover:not(:disabled) { background: #f8faff; box-shadow: var(--crd-shadow-sm); }
 }

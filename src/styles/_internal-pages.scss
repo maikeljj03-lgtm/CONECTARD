@@ -513,7 +513,8 @@
     strong { margin-top: 6px; color: var(--crd-ink); font-size: 15.5px; }
     small { color: var(--crd-text-2); font-size: 13px; line-height: 1.45; }
     &:hover { border-color: var(--crd-border-strong); }
-    &.is-selected { border-color: var(--crd-teal); background: #f4fbfa; }
+    // Keep selected text readable in both themes; a fixed light fill loses contrast in dark mode.
+    &.is-selected { border-color: var(--crd-teal); background: var(--crd-teal-soft); }
     &:focus-visible { outline: 3px solid var(--crd-teal-line); outline-offset: 2px; }
   }
 

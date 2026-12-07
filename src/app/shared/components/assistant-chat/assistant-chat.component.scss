@@ -262,6 +262,10 @@
   .chat { width: calc(100vw - 32px); height: min(520px, calc(100vh - 190px)); }
 }
 
+@media (max-width: 860px) {
+  :host-context(body.explore-list-mode) { display: none; }
+}
+
 @keyframes chat-in { from { opacity: 0; transform: translateY(10px) scale(.98); } }
 @keyframes dot { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-3px); } }
 

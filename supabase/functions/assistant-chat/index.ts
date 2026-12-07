@@ -1,4 +1,4 @@
-// RF-47: asistente conversacional de ConectaRD, con Gemini.
+// RF-47: asistente conversacional de ConectaRD, con Anthropic.
 //
 // Responde dudas sobre cómo usar la plataforma y sobre los reportes de la propia persona.
 // También puede mirar una foto que la persona adjunte a su pregunta.
@@ -6,7 +6,7 @@
 // los datos de quien pregunta (con su propia sesión, así que la base de datos aplica sus permisos).
 //
 // Para activarlo (una sola vez):
-//   1. supabase secrets set GEMINI_API_KEY=<tu clave de Google AI Studio>
+//   1. supabase secrets set ANTHROPIC_API_KEY=<tu clave de Anthropic>
 //   2. supabase functions deploy assistant-chat
 // SUPABASE_URL y SUPABASE_ANON_KEY ya existen en las funciones de Supabase.
 
@@ -26,8 +26,8 @@ import { callGemini, geminiErrorMessage } from '../_shared/gemini.ts';
 Deno.serve(async (request: Request): Promise<Response> => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: CORS_HEADERS });
   if (request.method !== 'POST') return jsonResponse({ error: 'Método no permitido.' }, 405);
-  const geminiApiKey = Deno.env.get('GEMINI_API_KEY');
-  if (!geminiApiKey) return jsonResponse({ error: 'El asistente no está activado: falta configurar la clave de Gemini.' }, 503);
+  const anthropicApiKey = Deno.env.get('ANTHROPIC_API_KEY');
+  if (!anthropicApiKey) return jsonResponse({ error: 'El asistente no está activado: falta configurar la clave de Anthropic.' }, 503);
 
   const authorization = request.headers.get('Authorization') ?? '';
   const supabase = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '', {

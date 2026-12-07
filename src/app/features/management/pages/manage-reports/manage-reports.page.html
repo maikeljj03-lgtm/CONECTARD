@@ -3,8 +3,8 @@
 
   <main class="page manage">
     <header class="page-head">
-      <p class="page-kicker">{{ isAdmin ? 'Moderación' : 'Gestión de reportes' }}</p>
-      <h1>{{ isAdmin ? 'Todos los reportes' : isOrganization ? 'Reportes en los que participas' : 'Reportes asignados a tu institución' }}</h1>
+      <p class="page-kicker">{{ (isAdmin ? 'rf56.manage.moderation' : 'rf56.manage.reports') | t }}</p>
+      <h1>{{ (isAdmin ? 'rf56.manage.all' : isOrganization ? 'rf56.manage.org' : 'rf56.manage.assigned') | t }}</h1>
       @if (isAdmin) {
         <p>Como administrador moderas: puedes <strong>rechazar</strong> un reporte falso, duplicado o inapropiado, o restaurar uno rechazado por error. El avance (en revisión, en proceso, resuelto) lo marca la institución responsable.</p>
       } @else if (isOrganization) {
@@ -27,7 +27,7 @@
       <div class="manage__toolbar">
         <div class="manage__filters" role="tablist" aria-label="Filtrar por estado">
           <button type="button" role="tab" class="manage__filter" [class.is-active]="filter === 'activos'" [attr.aria-selected]="filter === 'activos'" (click)="setFilter('activos')">
-            Pendientes <span>{{ count('activos') }}</span>
+            {{ 'rf56.manage.pending' | t }} <span>{{ count('activos') }}</span>
           </button>
           @for (status of statusOrder; track status) {
             <button type="button" role="tab" class="manage__filter" [class.is-active]="filter === status" [attr.aria-selected]="filter === status" (click)="setFilter(status)" [style.--status]="statusColors[status]">
@@ -37,7 +37,7 @@
         </div>
         <label class="manage__search">
           <app-icon name="search"></app-icon>
-          <input type="search" placeholder="Buscar por título, sector o referencia" [value]="search" (input)="search = $any($event.target).value" aria-label="Buscar reportes" />
+          <input type="search" [placeholder]="'rf56.manage.search' | t" [value]="search" (input)="search = $any($event.target).value" [attr.aria-label]="'rf56.manage.search' | t" />
         </label>
       </div>
 

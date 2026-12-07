@@ -50,18 +50,23 @@ export class EventsService {
 
   async create(input: EventInput, reportIds: string[]): Promise<string> {
     const client = await this.auth.supabase();
-    const { data, error } = await client.from('community_events').insert(clean(input)).select('id').single();
+    const { data, error } = await client.rpc('save_community_event', {
+      target_event: null,
+      event_data: clean(input),
+      target_report_ids: reportIds,
+    });
     if (error) throw error;
-    const id = (data as { id: string }).id;
-    await this.setReports(id, reportIds, []);
-    return id;
+    return data as string;
   }
 
-  async update(id: string, input: EventInput, reportIds: string[], previousReportIds: string[]): Promise<void> {
+  async update(id: string, input: EventInput, reportIds: string[]): Promise<void> {
     const client = await this.auth.supabase();
-    const { error } = await client.from('community_events').update(clean(input)).eq('id', id);
+    const { error } = await client.rpc('save_community_event', {
+      target_event: id,
+      event_data: clean(input),
+      target_report_ids: reportIds,
+    });
     if (error) throw error;
-    await this.setReports(id, reportIds, previousReportIds);
   }
 
   async setStatus(id: string, status: EventStatus): Promise<void> {
@@ -104,20 +109,6 @@ export class EventsService {
     const client = await this.auth.supabase();
     const { error } = await client.rpc('set_event_attendance', { target_event: id, attendee: userId, present });
     if (error) throw error;
-  }
-
-  private async setReports(eventId: string, next: string[], previous: string[]): Promise<void> {
-    const client = await this.auth.supabase();
-    const toAdd = next.filter((id) => !previous.includes(id));
-    const toRemove = previous.filter((id) => !next.includes(id));
-    if (toAdd.length) {
-      const { error } = await client.from('event_reports').insert(toAdd.map((report_id) => ({ event_id: eventId, report_id })));
-      if (error) throw error;
-    }
-    if (toRemove.length) {
-      const { error } = await client.from('event_reports').delete().eq('event_id', eventId).in('report_id', toRemove);
-      if (error) throw error;
-    }
   }
 }
 

@@ -15,22 +15,27 @@
     <!-- ================= Panel: búsqueda, filtros y lista ================= -->
     <aside class="explore-panel">
       <header class="explore-panel__head">
-        <h1>Explorar</h1>
+        <h1>{{ 'rf56.explore.title' | t }}</h1>
         <p aria-live="polite">
           {{ loading ? 'Buscando reportes…' : reports.length + (reports.length === 1 ? ' reporte' : ' reportes') }}{{ hasAnyFilter ? ' con estos filtros' : ' en todo el país' }}
         </p>
       </header>
 
+      <div class="explore-toggle explore-toggle--inline" role="group" aria-label="Vista de reportes">
+        <button type="button" [class.is-active]="mobileView === 'mapa'" (click)="showMobile('mapa')"><app-icon name="map"></app-icon> Mapa</button>
+        <button type="button" [class.is-active]="mobileView === 'lista'" (click)="showMobile('lista')"><app-icon name="file-text"></app-icon> Lista</button>
+      </div>
+
       <div class="explore-search">
         <app-icon name="search"></app-icon>
-        <input type="search" placeholder="Busca por palabra, sector o dirección…" [value]="filters.search" (input)="onSearch($any($event.target).value)" aria-label="Buscar reportes" maxlength="120" />
+        <input type="search" [placeholder]="'rf56.explore.search' | t" [value]="filters.search" (input)="onSearch($any($event.target).value)" [attr.aria-label]="'rf56.explore.search' | t" maxlength="120" />
         <button type="button" class="explore-search__filters" [class.is-active]="filtersOpen || activeFilterCount" (click)="filtersOpen = !filtersOpen" [attr.aria-expanded]="filtersOpen" aria-controls="explore-filters">
-          <app-icon name="sliders"></app-icon> Filtros @if (activeFilterCount) { <b>{{ activeFilterCount }}</b> }
+          <app-icon name="sliders"></app-icon> {{ 'rf56.explore.filters' | t }} @if (activeFilterCount) { <b>{{ activeFilterCount }}</b> }
         </button>
       </div>
 
       <div class="explore-chips" role="group" aria-label="Categoría">
-        <button type="button" class="chip" [class.is-selected]="!filters.category" [attr.aria-pressed]="!filters.category" (click)="setFilter('category', '')">Todas</button>
+        <button type="button" class="chip" [class.is-selected]="!filters.category" [attr.aria-pressed]="!filters.category" (click)="setFilter('category', '')">{{ 'rf56.explore.all' | t }}</button>
         @for (item of categories; track item.value) {
           <button type="button" class="chip" [class.is-selected]="filters.category === item.value" [attr.aria-pressed]="filters.category === item.value" (click)="setFilter('category', filters.category === item.value ? '' : item.value)"><app-icon [name]="item.icon"></app-icon>{{ item.label }}</button>
         }
@@ -39,25 +44,25 @@
       @if (filtersOpen) {
         <div class="explore-filters" id="explore-filters">
           <label>
-            <span>Provincia</span>
+            <span>{{ 'rf56.explore.province' | t }}</span>
             <select [value]="filters.province" (change)="setFilter('province', $any($event.target).value)">
               <option value="">Todas</option>
               @for (item of provinces; track item) { <option [value]="item" [selected]="filters.province === item">{{ item }}</option> }
             </select>
           </label>
           <label>
-            <span>Estado</span>
+            <span>{{ 'rf56.explore.status' | t }}</span>
             <select [value]="filters.status" (change)="setFilter('status', $any($event.target).value)">
               <option value="">Todos</option>
               @for (item of statuses; track item) { <option [value]="item" [selected]="filters.status === item">{{ statusLabels[item] }}</option> }
             </select>
           </label>
           <label>
-            <span>Municipio</span>
+            <span>{{ 'rf56.explore.municipality' | t }}</span>
             <input type="text" list="explore-municipalities" placeholder="Ej. Los Alcarrizos" maxlength="80" [value]="filters.municipality" (input)="setFilter('municipality', $any($event.target).value)" />
           </label>
           <label>
-            <span>Sector</span>
+            <span>{{ 'rf56.explore.sector' | t }}</span>
             <input type="text" list="explore-sectors" placeholder="Ej. Villa Mella" maxlength="80" [value]="filters.sector" (input)="setFilter('sector', $any($event.target).value)" />
           </label>
           <datalist id="explore-municipalities">
@@ -67,7 +72,7 @@
             @for (item of sectorSuggestions; track item) { <option [value]="item"></option> }
           </datalist>
           <label class="explore-filters__wide">
-            <span>Fecha</span>
+            <span>{{ 'rf56.explore.date' | t }}</span>
             <select [value]="filters.period" (change)="setPeriod($any($event.target).value)">
               <option value="" [selected]="!filters.period">Cualquier fecha</option>
               <option value="7" [selected]="filters.period === '7'">Últimos 7 días</option>
@@ -99,10 +104,10 @@
       }
 
       <div class="explore-sort">
-        <span>Ordenar:</span>
-        <button type="button" [class.is-active]="sort === 'recientes'" (click)="setSort('recientes')">Más recientes</button>
-        <button type="button" [class.is-active]="sort === 'cercanos'" (click)="setSort('cercanos')">Más cercanos</button>
-        <button type="button" [class.is-active]="sort === 'apoyados'" (click)="setSort('apoyados')"><app-icon name="thumbs-up"></app-icon> Más apoyados</button>
+        <span>{{ 'rf56.explore.sort' | t }}</span>
+        <button type="button" [class.is-active]="sort === 'recientes'" (click)="setSort('recientes')">{{ 'rf56.explore.recent' | t }}</button>
+        <button type="button" [class.is-active]="sort === 'cercanos'" (click)="setSort('cercanos')">{{ 'rf56.explore.near' | t }}</button>
+        <button type="button" [class.is-active]="sort === 'apoyados'" (click)="setSort('apoyados')"><app-icon name="thumbs-up"></app-icon> {{ 'rf56.explore.supported' | t }}</button>
       </div>
       @if (locationError) { <p class="hint">{{ locationError }}</p> }
       @if (error) { <div class="alert alert--error" role="alert"><app-icon name="alert-circle"></app-icon><span>{{ error }}</span></div> }
@@ -173,7 +178,7 @@
     </section>
 
     <!-- Alternar mapa / lista en el teléfono -->
-    <div class="explore-toggle">
+    <div class="explore-toggle explore-toggle--floating" role="group" aria-label="Vista de reportes">
       <button type="button" [class.is-active]="mobileView === 'mapa'" (click)="showMobile('mapa')"><app-icon name="map"></app-icon> Mapa</button>
       <button type="button" [class.is-active]="mobileView === 'lista'" (click)="showMobile('lista')"><app-icon name="file-text"></app-icon> Lista</button>
     </div>

@@ -3,22 +3,22 @@
 
   <main class="page">
     @if (loading) {
-      <div class="page-state"><span class="spinner"></span><p>Cargando tu perfil…</p></div>
+      <div class="page-state"><span class="spinner"></span><p>{{ 'rf56.profile.loading' | t }}</p></div>
     } @else if (loadError) {
       <div class="page-state">
         <app-icon class="page-state__icon" name="alert-circle"></app-icon>
-        <h1>No pudimos cargar tu perfil</h1>
+        <h1>{{ 'rf56.profile.loadError' | t }}</h1>
         <p>{{ loadError }}</p>
       </div>
     } @else if (profile) {
       <header class="page-head">
-        <p class="page-kicker">Tu cuenta</p>
-        <h1>Mi perfil</h1>
-        <p>Esta información ayuda a tu comunidad a saber quién participa. Tu correo nunca se muestra.</p>
+        <p class="page-kicker">{{ 'rf56.profile.account' | t }}</p>
+        <h1>{{ 'rf56.profile.title' | t }}</h1>
+        <p>{{ 'rf56.profile.privacy' | t }}</p>
       </header>
 
       @if (noPermission) {
-        <div class="alert alert--error" role="alert"><app-icon name="shield"></app-icon><span>Tu rol no tiene acceso a esa sección.</span></div>
+        <div class="alert alert--error" role="alert"><app-icon name="shield"></app-icon><span>{{ 'rf56.profile.noPermission' | t }}</span></div>
       }
 
       <div class="layout-2">
@@ -26,22 +26,22 @@
         <aside class="card identity">
           <div class="avatar avatar--xl">
             @if (profile.avatar_url) { <img [src]="profile.avatar_url" alt="Tu foto de perfil" /> } @else { <span>{{ initials }}</span> }
-            <label class="avatar__edit" [class.is-busy]="uploading" title="Cambiar foto">
+            <label class="avatar__edit" [class.is-busy]="uploading" [title]="'rf56.profile.changePhoto' | t">
               <input type="file" accept="image/jpeg,image/png,image/webp" (change)="onAvatarSelected($event)" [disabled]="uploading" />
               @if (uploading) { <span class="spinner spinner--sm"></span> } @else { <app-icon name="camera"></app-icon> }
-              <span class="sr-only">Cambiar foto de perfil</span>
+              <span class="sr-only">{{ 'rf56.profile.changePhoto' | t }}</span>
             </label>
           </div>
-          <h2>{{ profile.full_name || 'Sin nombre' }}</h2>
+          <h2>{{ profile.full_name || ('rf56.profile.noName' | t) }}</h2>
           <span class="badge badge--teal"><app-icon name="user"></app-icon> {{ roleLabels[profile.role] }}</span>
           @if (profile.province || profile.municipality) {
             <p class="identity__place"><app-icon name="map-pin"></app-icon> {{ profile.sector ? profile.sector + ', ' : '' }}{{ profile.municipality ? profile.municipality + ', ' : '' }}{{ profile.province }}</p>
           }
-          <small class="identity__hint">JPG, PNG o WebP · máximo 2 MB</small>
+          <small class="identity__hint">{{ 'rf56.profile.photoHint' | t }}</small>
 
           <!-- Rol y permisos (RF-03) -->
           <div class="identity__section">
-            <h3>Lo que puedes hacer</h3>
+            <h3>{{ 'rf56.profile.permissions' | t }}</h3>
             <ul class="perm-list">
               @for (permission of myPermissions; track permission) { <li><app-icon name="check"></app-icon>{{ permission }}</li> }
             </ul>
@@ -50,7 +50,7 @@
           <!-- Voluntariado (RF-03) -->
           @if (profile.role === 'citizen' || volunteerPending || volunteerRejected) {
             <div class="identity__section">
-              <h3>Voluntariado</h3>
+              <h3>{{ 'rf56.profile.volunteer' | t }}</h3>
               @if (volunteerPending) {
                 <p class="status-line status-line--wait"><app-icon name="clock"></app-icon> Tu solicitud para ser voluntario está en revisión.</p>
               } @else {
@@ -69,7 +69,7 @@
 
           <!-- Verificación (RF-06) -->
           <div class="identity__section">
-            <h3>Verificación</h3>
+            <h3>{{ 'rf56.profile.verification' | t }}</h3>
             @if (profile.role === 'organization' || profile.role === 'institution') {
               <p class="status-line status-line--ok"><app-icon name="shield-check"></app-icon> Cuenta verificada como {{ roleLabels[profile.role].toLowerCase() }}.</p>
             } @else if (lastRequest && lastRequest.status === 'pending') {

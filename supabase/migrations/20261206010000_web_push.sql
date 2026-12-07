@@ -8,6 +8,22 @@
 -- del proyecto ("conectard_project_url") la guarda la propia función la primera vez que alguien se suscribe.
 -- Es seguro ejecutarla varias veces.
 
+-- Si la tabla ya existía con la forma de la versión anterior (20261126), se adapta a esta.
+do $$
+begin
+  if to_regclass('public.push_subscriptions') is not null then
+    alter table public.push_subscriptions add column if not exists id bigint generated always as identity;
+    alter table public.push_subscriptions add column if not exists user_agent text;
+    alter table public.push_subscriptions add column if not exists last_success_at timestamptz;
+    alter table public.push_subscriptions add column if not exists failures integer not null default 0;
+    drop policy if exists push_subscriptions_owner on public.push_subscriptions;
+  end if;
+end;
+$$;
+-- El disparador y la política de la versión anterior se quitan (evita avisos dobles y escritura directa desde la app).
+drop trigger if exists notifications_web_push on public.notifications;
+drop function if exists public.notify_push_webhook();
+
 create table if not exists public.push_subscriptions (
   id bigint generated always as identity primary key,
   user_id uuid not null references public.profiles (id) on delete cascade,
@@ -21,6 +37,7 @@ create table if not exists public.push_subscriptions (
 );
 
 create index if not exists push_subscriptions_user_idx on public.push_subscriptions (user_id, created_at desc);
+create unique index if not exists push_subscriptions_id_key on public.push_subscriptions (id);
 
 alter table public.push_subscriptions enable row level security;
 

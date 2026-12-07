@@ -4,16 +4,16 @@
     <aside class="console-side" aria-label="Menú de administración">
       <a class="console-brand" routerLink="/admin/resumen">
         <app-logo [size]="28"></app-logo>
-        <span class="console-brand__tag">Consola</span>
+        <span class="console-brand__tag">{{ 'rf56.admin.console' | t }}</span>
       </a>
 
       <nav class="console-nav">
         @for (group of groups; track group.title) {
-          <p class="console-nav__group">{{ group.title }}</p>
+          <p class="console-nav__group">{{ groupKey(group.title) | t }}</p>
           @for (item of group.items; track item.path) {
             <a [routerLink]="['/admin', item.path]" routerLinkActive="is-active" [attr.aria-label]="item.label + (badge(item) ? ': ' + badge(item) + ' pendientes' : '')">
               <app-icon [name]="item.icon"></app-icon>
-              <span>{{ item.label }}</span>
+              <span>{{ navKey(item.path) | t }}</span>
               @if (badge(item)) { <b [class.is-warn]="item.badge === 'stale_reports'">{{ badge(item) }}</b> }
             </a>
           }
@@ -21,11 +21,11 @@
       </nav>
 
       <div class="console-side__foot">
-        <a class="console-back" routerLink="/inicio"><app-icon name="arrow-left"></app-icon> Volver a la app</a>
+        <a class="console-back" routerLink="/inicio"><app-icon name="arrow-left"></app-icon> {{ 'rf56.admin.back' | t }}</a>
         <div class="console-me">
           <span class="console-me__avatar"><app-icon name="shield-check"></app-icon></span>
-          <span class="console-me__text"><strong>{{ myName || 'Administrador' }}</strong><small>Administrador</small></span>
-          <button type="button" (click)="signOut()" title="Cerrar sesión" aria-label="Cerrar sesión"><app-icon name="log-out"></app-icon></button>
+          <span class="console-me__text"><strong>{{ myName || ('rf56.admin.heading' | t) }}</strong><small>{{ 'role.administrator' | t }}</small></span>
+          <button type="button" (click)="signOut()" [title]="'rf56.admin.signOut' | t" [attr.aria-label]="'rf56.admin.signOut' | t"><app-icon name="log-out"></app-icon></button>
         </div>
       </div>
     </aside>
@@ -34,7 +34,7 @@
     <section class="console-main">
       <header class="console-head">
         <div>
-          <p class="console-head__crumb">Administración <app-icon name="arrow-right"></app-icon> {{ title }}</p>
+          <p class="console-head__crumb">{{ 'rf56.admin.heading' | t }} <app-icon name="arrow-right"></app-icon> {{ title }}</p>
           <h1>{{ title }}</h1>
           @if (subtitle) { <p class="console-head__sub">{{ subtitle }}</p> }
         </div>

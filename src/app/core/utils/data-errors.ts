@@ -9,6 +9,9 @@ export function friendlyDataError(error: unknown): string {
   if (candidate?.name === 'AbortError' || lower.includes('signal is aborted') || lower.includes('aborted without reason')) {
     return 'La conexión se interrumpió durante la subida. Revisa tu conexión e inténtalo otra vez; el archivo sigue disponible para reintentar.';
   }
+  if ((code === 'PGRST202' || code === '42883' || lower.includes('could not find the function')) && lower.includes('save_community_event')) {
+    return 'Supabase todavía no tiene la función para publicar jornadas. Ejecuta supabase/migrations/20261125000000_atomic_event_save.sql en el SQL Editor del proyecto.';
+  }
   // Tabla, vista o función inexistente: falta aplicar una migración.
   if (code === 'PGRST205' || code === '42P01' || code === '42703' || code === '42883' || code === 'PGRST202' || lower.includes('could not find the table') || lower.includes('could not find the function')) {
     return 'Falta aplicar una migración en Supabase. Ejecuta los archivos de supabase/migrations en el SQL Editor.';

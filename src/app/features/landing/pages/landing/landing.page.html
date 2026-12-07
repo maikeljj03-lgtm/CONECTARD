@@ -9,14 +9,14 @@
           <a class="site-nav__link" [class.is-active]="activeSection === item.id" [href]="'#' + item.id" (click)="navigateTo($event, item.id)">{{ item.label }}</a>
         }
         <div class="site-nav__mobile-actions">
-          <a class="btn btn--ghost" routerLink="/auth/login">Iniciar sesión</a>
+          <a class="btn btn--ghost" routerLink="/auth/login">{{ 'rf56.landing.login' | t }}</a>
           <a class="btn btn--primary" routerLink="/auth/register">Únete</a>
         </div>
       </nav>
 
       <div class="site-header__actions">
-        <a class="header-link" routerLink="/auth/login">Iniciar sesión</a>
-        <a class="btn btn--primary btn--sm" routerLink="/auth/register">Únete gratis</a>
+        <a class="header-link" routerLink="/auth/login">{{ 'rf56.landing.login' | t }}</a>
+        <a class="btn btn--primary btn--sm" routerLink="/auth/register">{{ 'rf56.landing.join' | t }}</a>
         <button type="button" class="icon-button menu-toggle" (click)="toggleMenu()" [attr.aria-expanded]="menuOpen" aria-label="Abrir menú"><app-icon [name]="menuOpen ? 'x' : 'menu'"></app-icon></button>
       </div>
     </div>
@@ -27,12 +27,12 @@
     <section class="hero" id="inicio" aria-labelledby="hero-title">
       <div class="container hero__grid">
         <div class="hero__copy">
-          <p class="pill"><span class="pill__flag" aria-hidden="true"><i></i><i></i><i></i><i></i></span> Hecho en RD, para cada barrio</p>
-          <h1 id="hero-title">Tu barrio mejora cuando <span class="scribble">todos<svg viewBox="0 0 220 24" preserveAspectRatio="none" aria-hidden="true"><path d="M4 16c38-9 92-13 134-9 28 3 52 7 78 1" /></svg></span> ayudan.</h1>
-          <p class="hero__lead">ConectaRD une a vecinos, voluntarios, organizaciones e instituciones para reportar lo que pasa en la comunidad y darle seguimiento hasta que se resuelva.</p>
+          <p class="pill"><span class="pill__flag" aria-hidden="true"><i></i><i></i><i></i><i></i></span> {{ 'rf56.landing.heroTag' | t }}</p>
+          <h1 id="hero-title">{{ 'rf56.landing.heroTitle' | t }}</h1>
+          <p class="hero__lead">{{ 'rf56.landing.heroLead' | t }}</p>
           <div class="hero__actions">
-            <button type="button" class="btn btn--primary btn--lg" (click)="startReport()"><app-icon name="camera"></app-icon> Reportar un problema</button>
-            <a class="btn btn--ghost btn--lg" routerLink="/auth/register" [queryParams]="{ rol: 'voluntario' }"><app-icon name="heart"></app-icon> Quiero ser voluntario</a>
+            <button type="button" class="btn btn--primary btn--lg" (click)="startReport()"><app-icon name="camera"></app-icon> {{ 'rf56.landing.report' | t }}</button>
+            <a class="btn btn--ghost btn--lg" routerLink="/auth/register" [queryParams]="{ rol: 'voluntario' }"><app-icon name="heart"></app-icon> {{ 'rf56.landing.volunteer' | t }}</a>
           </div>
           <div class="hero__community">
             <span class="avatars" aria-hidden="true"><i>ML</i><i>JR</i><i>AP</i><i>CS</i></span>

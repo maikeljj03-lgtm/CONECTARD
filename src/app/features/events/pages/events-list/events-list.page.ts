@@ -29,6 +29,7 @@ export class EventsListPage implements OnInit {
   events: CommunityEvent[] = [];
   loading = true;
   error = '';
+  private loadRequest = 0;
 
   async ngOnInit(): Promise<void> {
     this.signedIn = !!this.auth.getCachedCurrentUser();
@@ -60,21 +61,27 @@ export class EventsListPage implements OnInit {
   }
 
   private async load(): Promise<void> {
+    const request = ++this.loadRequest;
     this.loading = true;
     this.error = '';
     this.changeDetector.markForCheck();
     try {
-      this.events = await this.eventsService.list({
+      const events = await this.eventsService.list({
         past: this.tab === 'pasadas',
         mine: this.tab === 'mias',
         province: this.province || null,
       });
+      if (request === this.loadRequest) this.events = events;
     } catch (error) {
-      this.error = friendlyDataError(error);
-      this.events = [];
+      if (request === this.loadRequest) {
+        this.error = friendlyDataError(error);
+        this.events = [];
+      }
     } finally {
-      this.loading = false;
-      this.changeDetector.markForCheck();
+      if (request === this.loadRequest) {
+        this.loading = false;
+        this.changeDetector.markForCheck();
+      }
     }
   }
 }
