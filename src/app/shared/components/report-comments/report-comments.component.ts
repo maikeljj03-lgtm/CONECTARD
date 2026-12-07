@@ -108,7 +108,8 @@ export class ReportCommentsComponent implements OnChanges {
 
   async sendReply(thread: CommentThread): Promise<void> {
     const body = this.replyDraft.trim();
-    if (!body) return;
+    // El atajo Ctrl+Enter no pasa por el botón: aquí también se evita el doble envío.
+    if (!body || this.busyId) return;
     this.busyId = thread.id;
     this.error = '';
     try {
@@ -132,7 +133,7 @@ export class ReportCommentsComponent implements OnChanges {
 
   async saveEdit(comment: ReportComment): Promise<void> {
     const body = this.editDraft.trim();
-    if (!body) return;
+    if (!body || this.busyId) return;
     this.busyId = comment.id;
     this.error = '';
     try {
@@ -149,7 +150,7 @@ export class ReportCommentsComponent implements OnChanges {
 
   async remove(comment: ReportComment): Promise<void> {
     const question = comment.is_mine ? '¿Eliminar tu comentario?' : '¿Eliminar este comentario por moderación?';
-    if (!window.confirm(question)) return;
+    if (this.busyId || !window.confirm(question)) return;
     this.busyId = comment.id;
     this.error = '';
     try {

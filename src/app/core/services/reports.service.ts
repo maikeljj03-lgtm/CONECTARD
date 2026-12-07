@@ -6,6 +6,12 @@ import type {
 import { normalizeText } from '../utils/report-filters';
 import { AuthService } from './auth.service';
 
+export interface CommunityPulse {
+  new_today: number;
+  resolved_7d: number;
+  daily_14: number[];
+}
+
 /** Columnas de public_reports que usa la app (sin las columnas de búsqueda *_key). */
 export const PUBLIC_REPORT_COLUMNS = [
   'id', 'title', 'description', 'category', 'latitude', 'longitude', 'address', 'province', 'municipality', 'sector',
@@ -193,6 +199,19 @@ export class ReportsService {
     const { data, error } = await query.order('created_at', { ascending: false }).limit(filters.limit ?? 200);
     if (error) throw error;
     return (data ?? []) as unknown as PublicReport[];
+  }
+
+  /** Pulso de Inicio calculado en el servidor con todos los reportes: nuevos hoy, resueltos en 7 días y 14 días. */
+  async communityPulse(province?: string | null): Promise<CommunityPulse> {
+    const client = await this.auth.supabase();
+    const { data, error } = await client.rpc('community_pulse', { target_province: province || null });
+    if (error) throw error;
+    const value = data as Partial<CommunityPulse> | null;
+    return {
+      new_today: Number(value?.new_today ?? 0),
+      resolved_7d: Number(value?.resolved_7d ?? 0),
+      daily_14: Array.isArray(value?.daily_14) ? value!.daily_14.map(Number) : [],
+    };
   }
 
   /** Cifras de la comunidad: total y por estado, opcionalmente por provincia. */

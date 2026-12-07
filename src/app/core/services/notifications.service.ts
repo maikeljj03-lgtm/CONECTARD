@@ -5,6 +5,7 @@ import { BehaviorSubject } from 'rxjs';
 import type { AppNotification } from '../models/engagement.model';
 import { AuthService } from './auth.service';
 import { PushService, type PushSetupResult } from './push.service';
+import { RolesService } from './roles.service';
 
 const BROWSER_KEY = 'conectard.browser-notifications';
 const PAGE_SIZE = 30;
@@ -19,6 +20,7 @@ export class NotificationsService {
   private readonly router = inject(Router);
   private readonly zone = inject(NgZone);
   private readonly push = inject(PushService);
+  private readonly roles = inject(RolesService);
   /** Este dispositivo recibe avisos aunque la app esté cerrada (RF-34, Web Push). */
   pushActive = false;
 
@@ -184,6 +186,8 @@ export class NotificationsService {
     if (this.items$.value.some((n) => n.id === item.id)) return;
     this.items$.next([item, ...this.items$.value].slice(0, PAGE_SIZE));
     this.unread$.next(this.unread$.value + 1);
+    // Cambió el rol o se revisó una verificación: se vuelve a leer el rol para que menús y permisos se actualicen.
+    if (item.kind === 'rol' || item.kind === 'verificacion') void this.roles.currentRole(true).catch(() => null);
     // Aviso del sistema solo si la app no está a la vista (si está a la vista, se ve la campanita).
     // Con Web Push activo, el service worker ya muestra el aviso (evita avisos dobles).
     if (this.browserEnabled && !this.pushActive && document.visibilityState !== 'visible') {

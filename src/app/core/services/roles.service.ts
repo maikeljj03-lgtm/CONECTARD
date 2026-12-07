@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { BehaviorSubject } from 'rxjs';
 import { roleCan, type Permission } from '../constants/permissions';
 import type { AdminUser, Profile, UserRole } from '../models/profile.model';
 import { AuthService } from './auth.service';
@@ -7,22 +8,34 @@ import { AuthService } from './auth.service';
 @Injectable({ providedIn: 'root' })
 export class RolesService {
   private readonly auth = inject(AuthService);
-  /** Rol del usuario actual, guardado por id para no consultarlo en cada pantalla. */
-  private cache: { userId: string; role: UserRole } | null = null;
+  /** Rol del usuario actual, guardado un rato para no consultarlo en cada pantalla. */
+  private cache: { userId: string; role: UserRole; at: number } | null = null;
+  /** El rol puede cambiar con la sesión abierta (la administración aprueba un voluntariado o una ONG). */
+  static readonly MAX_AGE_MS = 60_000;
+  /** Avisa cuando el rol cambia, para que menús y permisos se actualicen solos. */
+  readonly role$ = new BehaviorSubject<UserRole | null>(null);
 
   /** Rol de quien tiene la sesión iniciada, o null si no hay sesión. */
   async currentRole(refresh = false): Promise<UserRole | null> {
     const user = await this.auth.getCurrentUser();
     if (!user) {
-      this.cache = null;
+      this.setCache(null);
       return null;
     }
-    if (!refresh && this.cache?.userId === user.id) return this.cache.role;
+    const fresh = this.cache?.userId === user.id && Date.now() - this.cache.at < RolesService.MAX_AGE_MS;
+    if (!refresh && fresh) return this.cache!.role;
     const client = await this.auth.supabase();
     const { data, error } = await client.from('profiles').select('role').eq('id', user.id).single();
     if (error) throw error;
-    this.cache = { userId: user.id, role: (data as { role: UserRole }).role };
-    return this.cache.role;
+    this.setCache({ userId: user.id, role: (data as { role: UserRole }).role, at: Date.now() });
+    return this.cache!.role;
+  }
+
+  private setCache(value: { userId: string; role: UserRole; at: number } | null): void {
+    const before = this.cache?.role ?? null;
+    this.cache = value;
+    const after = value?.role ?? null;
+    if (before !== after || this.role$.value !== after) this.role$.next(after);
   }
 
   async can(permission: Permission): Promise<boolean> {
@@ -34,7 +47,7 @@ export class RolesService {
   }
 
   clearCache(): void {
-    this.cache = null;
+    this.setCache(null);
   }
 
   // ---------- Usuario ----------

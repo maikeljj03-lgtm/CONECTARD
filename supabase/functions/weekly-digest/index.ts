@@ -36,6 +36,22 @@ async function sendEmail(apiKey: string, from: string, to: string, mail: { subje
   return { ok: false as const, status: response.status, message: payload?.message ?? '' };
 }
 
+const BATCH_SIZE = 100;
+
+/** Envía varios correos en una sola petición (API de lotes de Resend). */
+async function sendBatch(apiKey: string, from: string, items: Array<{ to: string; mail: { subject: string; html: string; text: string } }>) {
+  const response = await fetch('https://api.resend.com/emails/batch', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(items.map(({ to, mail }) => ({ from, to: [to], subject: mail.subject, html: mail.html, text: mail.text }))),
+    signal: AbortSignal.timeout(30_000),
+  }).catch((error: unknown) => error as Error);
+  if (response instanceof Error) return { ok: false as const, status: 0, message: response.message };
+  if (response.ok) return { ok: true as const };
+  const payload = (await response.json().catch(() => null)) as { message?: string } | null;
+  return { ok: false as const, status: response.status, message: payload?.message ?? '' };
+}
+
 /** ¿El encabezado trae el secreto de la tarea programada? */
 async function isCronCall(request: Request, supabase: ReturnType<typeof serviceClient>): Promise<boolean> {
   const secret = request.headers.get('x-cron-secret');
@@ -61,22 +77,21 @@ Deno.serve(async (request: Request): Promise<Response> => {
     const { data, error } = await supabase.rpc('weekly_digest_rows');
     if (error) return jsonResponse({ error: `Error leyendo el resumen: ${error.message}` }, 500);
     const rows = (data ?? []) as DigestRow[];
+    const withNews = rows.filter(hasNews);
+    const skipped = rows.length - withNews.length;
     let sent = 0;
-    let skipped = 0;
     const failures: string[] = [];
-    for (const row of rows) {
-      if (!hasNews(row)) {
-        skipped++;
-        continue;
-      }
-      const result = await sendEmail(apiKey, from, row.email, renderDigest(row, appUrl));
-      if (result.ok) sent++;
-      else failures.push(`${row.user_id}: ${result.status} ${result.message.slice(0, 120)}`);
-      // El plan gratuito de Resend admite unas 2 solicitudes por segundo.
-      await new Promise((resolve) => setTimeout(resolve, 600));
+    // Envío por lotes de Resend (hasta 100 correos por petición): cabe en el tiempo máximo de la función
+    // aunque haya miles de personas. Entre lotes se espera un poco por el límite de 2 peticiones por segundo.
+    for (let start = 0; start < withNews.length; start += BATCH_SIZE) {
+      const batch = withNews.slice(start, start + BATCH_SIZE);
+      const result = await sendBatch(apiKey, from, batch.map((row) => ({ to: row.email, mail: renderDigest(row, appUrl) })));
+      if (result.ok) sent += batch.length;
+      else failures.push(`lote ${start / BATCH_SIZE + 1} (${batch.length} correos): ${result.status} ${result.message.slice(0, 120)}`);
+      if (start + BATCH_SIZE < withNews.length) await new Promise((resolve) => setTimeout(resolve, 600));
     }
     if (failures.length) console.error('Resumen semanal con fallos', failures.slice(0, 20));
-    return jsonResponse({ candidates: rows.length, sent, skipped, failed: failures.length });
+    return jsonResponse({ candidates: rows.length, sent, skipped, failed: rows.length - skipped - sent });
   }
 
   // ---- Prueba desde la consola: solo el administrador que la pide.

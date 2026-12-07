@@ -169,3 +169,36 @@ export function openApi(baseUrl: string): Record<string, unknown> {
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// Límite de peticiones por dirección IP (protege la API pública de abusos).
+// Vive en la memoria de cada instancia de la función: es una protección básica, no exacta.
+// ---------------------------------------------------------------------------
+export const RATE_LIMIT_PER_MINUTE = 120;
+
+export class RateLimiter {
+  private readonly hits = new Map<string, { count: number; resetAt: number }>();
+
+  constructor(private readonly limit = RATE_LIMIT_PER_MINUTE, private readonly windowMs = 60_000) {}
+
+  /** Cuenta una petición. allowed = false cuando esa IP pasó el límite en la ventana actual. */
+  hit(key: string, now = Date.now()): { allowed: boolean; remaining: number; retryAfter: number } {
+    if (this.hits.size > 10_000) {
+      for (const [k, v] of this.hits) if (v.resetAt <= now) this.hits.delete(k);
+    }
+    let entry = this.hits.get(key);
+    if (!entry || entry.resetAt <= now) {
+      entry = { count: 0, resetAt: now + this.windowMs };
+      this.hits.set(key, entry);
+    }
+    entry.count++;
+    const allowed = entry.count <= this.limit;
+    return { allowed, remaining: Math.max(0, this.limit - entry.count), retryAfter: Math.ceil((entry.resetAt - now) / 1000) };
+  }
+}
+
+/** IP de quien llama (la primera de x-forwarded-for, que pone el proxy de Supabase). */
+export function clientIp(headers: Headers): string {
+  const forwarded = headers.get('x-forwarded-for')?.split(',')[0]?.trim();
+  return forwarded || headers.get('cf-connecting-ip') || headers.get('x-real-ip') || 'desconocida';
+}

@@ -15,7 +15,7 @@
     <span class="card__meta">
       <span><app-icon name="map-pin"></app-icon>{{ place }}</span>
       <span><app-icon name="clock"></app-icon>{{ age }}</span>
-      @if (distance) { <span class="card__distance">a {{ distance }}</span> }
+      @if (distance) { <span class="card__distance">{{ 'card.away' | t: { d: distance } }}</span> }
     </span>
     <span class="card__foot">
       <span class="card__author">

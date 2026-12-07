@@ -258,6 +258,7 @@ export const MESSAGES = {
   'chat.q4': ['¿Cómo gano puntos y medallas?', 'How do I earn points and badges?', 'Kijan pou m genyen pwen ak meday?'],
   'chat.placeholder': ['Escribe tu pregunta…', 'Type your question…', 'Ekri kesyon w…'],
   'chat.send': ['Enviar', 'Send', 'Voye'],
+  'card.away': ['a {d}', '{d} away', 'a {d}'],
   'chat.photoAdd': ['Adjuntar una foto', 'Attach a photo', 'Mete yon foto'],
   'chat.photoReady': ['Foto lista para enviar', 'Photo ready to send', 'Foto a pare pou voye'],
   'chat.photoRemove': ['Quitar la foto', 'Remove photo', 'Retire foto a'],

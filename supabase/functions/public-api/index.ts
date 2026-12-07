@@ -10,7 +10,7 @@
 // Usa la clave pública (anon), así que la base de datos aplica los mismos permisos que a un visitante.
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { CORS_HEADERS, REPORT_FIELDS, json, openApi, route, toPublicReport } from '../_shared/open-data.ts';
+import { CORS_HEADERS, REPORT_FIELDS, RateLimiter, clientIp, json, openApi, route, toPublicReport } from '../_shared/open-data.ts';
 
 const supabase = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_ANON_KEY') ?? '', {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -18,10 +18,16 @@ const supabase = createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('
 
 // Los datos cambian poco de un minuto a otro: se permite guardarlos en caché brevemente.
 const CACHE = { 'Cache-Control': 'public, max-age=60' };
+const limiter = new RateLimiter();
 
 Deno.serve(async (request: Request): Promise<Response> => {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS_HEADERS });
   if (request.method !== 'GET') return json({ error: 'Solo se permite GET.' }, 405);
+
+  const limit = limiter.hit(clientIp(request.headers));
+  if (!limit.allowed) {
+    return json({ error: `Demasiadas peticiones. Espera ${limit.retryAfter} segundos.` }, 429, { 'Retry-After': String(limit.retryAfter) });
+  }
 
   const url = new URL(request.url);
   const target = route(url);

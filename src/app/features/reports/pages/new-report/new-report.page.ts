@@ -16,6 +16,7 @@ import { MediaPickerComponent } from '../../../../shared/components/media-picker
 import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { normalizeText } from '../../../../core/utils/report-filters';
 import { locationErrorMessage, precisePosition, quickPosition } from '../../../../core/utils/geo';
+import { t } from '../../../../core/i18n/i18n';
 
 @Component({
   selector: 'app-new-report',
@@ -301,7 +302,7 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
   }
 
   distanceLabel(meters: number): string {
-    return meters < 15 ? 'en el mismo punto' : `a ${Math.round(meters / 5) * 5} m`;
+    return meters < 15 ? 'en el mismo punto' : t('card.away', { d: `${Math.round(meters / 5) * 5} m` });
   }
 
   coverUrl(path: string | null): string | null {

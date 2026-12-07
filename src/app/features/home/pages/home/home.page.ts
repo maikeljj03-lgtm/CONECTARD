@@ -12,7 +12,7 @@ import { EventsService } from '../../../../core/services/events.service';
 import { NotificationsService } from '../../../../core/services/notifications.service';
 import { ProfileService } from '../../../../core/services/profile.service';
 import { ReportMediaService } from '../../../../core/services/report-media.service';
-import { ReportsService } from '../../../../core/services/reports.service';
+import { ReportsService, type CommunityPulse } from '../../../../core/services/reports.service';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { distanceKm, greetingFor, timeAgo, type LatLng } from '../../../../core/utils/geo';
 import { dailyCounts, sparklinePath } from '../../../../core/utils/charts';
@@ -55,6 +55,8 @@ export class HomePage implements OnInit, OnDestroy {
   reports: PublicReport[] = [];
   myReports: MyReport[] = [];
   counts: Record<ReportStatus | 'total', number> | null = null;
+  /** Cifras exactas del servidor (con todos los reportes). Si no llegan, se calculan con los reportes cargados. */
+  pulse: CommunityPulse | null = null;
   loading = true;
   error = '';
   tab: Tab = 'recientes';
@@ -93,14 +95,16 @@ export class HomePage implements OnInit, OnDestroy {
     try {
       this.profile = await this.profiles.getMyProfile();
       const province = this.profile.province;
-      const [reports, counts, mine, progress, events, top] = await Promise.allSettled([
+      const [reports, counts, mine, progress, events, top, pulse] = await Promise.allSettled([
         this.reportsService.listPublic({ limit: 150 }),
         this.reportsService.countByStatus(province),
         this.reportsService.getMyReports(),
         this.engagement.myProgress(),
         this.eventsService.list({ province }),
         this.engagement.leaderboard('mes', 'personas', province, 3),
+        this.reportsService.communityPulse(province),
       ]);
+      this.pulse = pulse.status === 'fulfilled' && pulse.value.daily_14.length === 14 ? pulse.value : null;
       if (reports.status === 'fulfilled') this.reports = reports.value;
       else this.error = friendlyDataError(reports.reason);
       if (counts.status === 'fulfilled') this.counts = counts.value;
@@ -131,6 +135,7 @@ export class HomePage implements OnInit, OnDestroy {
 
   /** Reportes nuevos desde la medianoche (hora local). */
   get newToday(): number {
+    if (this.pulse) return this.pulse.new_today;
     const midnight = new Date();
     midnight.setHours(0, 0, 0, 0);
     return this.scoped.filter((report) => new Date(report.created_at) >= midnight).length;
@@ -138,12 +143,14 @@ export class HomePage implements OnInit, OnDestroy {
 
   /** Reportes resueltos en los últimos 7 días. */
   get resolvedThisWeek(): number {
+    if (this.pulse) return this.pulse.resolved_7d;
     const since = Date.now() - 7 * 86_400_000;
     return this.scoped.filter((report) => report.status === 'resuelto' && new Date(report.status_updated_at ?? report.created_at).getTime() >= since).length;
   }
 
   /** Reportes por día en los últimos 14 días (el último es hoy). */
   get dailyCounts(): number[] {
+    if (this.pulse) return this.pulse.daily_14;
     return dailyCounts(this.scoped.map((report) => report.created_at), 14);
   }
 
