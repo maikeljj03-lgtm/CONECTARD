@@ -5,6 +5,7 @@ import { POINT_RULES, type RankingAudience, type RankingPeriod, type RankingRow 
 import { AuthService } from '../../../../core/services/auth.service';
 import { EngagementService } from '../../../../core/services/engagement.service';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
+import { initialsOf } from '../../../../core/utils/text';
 
 /** Ranking comunitario (RF-38): personas u organizaciones, por mes, año o histórico, y por provincia. Público. */
 @Component({
@@ -53,7 +54,7 @@ export class RankingPage implements OnInit {
   }
 
   initials(name: string): string {
-    return name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('');
+    return initialsOf(name);
   }
 
   async setPeriod(period: RankingPeriod): Promise<void> {

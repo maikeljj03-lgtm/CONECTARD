@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js';
+import { functionErrorInfo } from '../utils/function-errors';
 import { appServiceWorker, base64UrlToBytes, forgetPushDevice, sameServerKey, within } from '../utils/push';
 import { AuthService } from './auth.service';
 
@@ -43,10 +43,7 @@ export class PushService {
       subscription ??= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: base64UrlToBytes(publicKey) });
       const client = await this.auth.supabase();
       const { error } = await client.functions.invoke('send-push', { body: { action: 'subscribe', subscription: subscription.toJSON() } });
-      if (error) {
-        if ((await this.statusOf(error)) === 503) return 'not-configured';
-        return 'error';
-      }
+      if (error) return (await functionErrorInfo(error))?.status === 503 ? 'not-configured' : 'error';
       return 'ok';
     } catch (error) {
       return error instanceof DOMException && error.name === 'NotAllowedError' ? 'denied' : 'error';
@@ -64,7 +61,7 @@ export class PushService {
     const client = await this.auth.supabase();
     const { error } = await client.functions.invoke('send-push', { body: { action: 'test' } });
     if (!error) return null;
-    return (await this.messageOf(error)) || 'No se pudo enviar el aviso de prueba.';
+    return (await functionErrorInfo(error))?.message || 'No se pudo enviar el aviso de prueba.';
   }
 
   private async loadPublicKey(): Promise<string | null> {
@@ -77,22 +74,6 @@ export class PushService {
       return this.publicKey;
     } catch {
       return null;
-    }
-  }
-
-  private async statusOf(error: unknown): Promise<number> {
-    return error instanceof FunctionsHttpError || error instanceof FunctionsRelayError
-      ? ((error.context as Response | undefined)?.status ?? 0)
-      : 0;
-  }
-
-  private async messageOf(error: unknown): Promise<string> {
-    if (!(error instanceof FunctionsHttpError || error instanceof FunctionsRelayError)) return '';
-    try {
-      const payload = (await (error.context as Response).json()) as { error?: string };
-      return payload.error ?? '';
-    } catch {
-      return '';
     }
   }
 }

@@ -149,45 +149,80 @@ Cuando una red pida **URL de política de privacidad** o **de términos**, usa l
 
 ```
 src/
+├── main.ts                                    Arranque (carga el diccionario de idiomas si no es español)
 ├── app/
-│   ├── app.module.ts, app-routing.module.ts   Arranque y rutas principales (cada sección se carga al visitarla)
+│   ├── app.module.ts, app-routing.module.ts   Módulo raíz y rutas (cada sección se carga al visitarla)
 │   ├── core/                                  Lo que existe una sola vez en toda la app
-│   │   ├── services/     auth, perfiles, reportes y verificación (conexión con Supabase)
-│   │   ├── guards/       authGuard (páginas privadas) y sessionGuard (páginas públicas)
-│   │   ├── models/       tipos de datos: Profile, Report, VerificationRequest
-│   │   ├── constants/    catálogos (categorías, estados, roles) y geografía (provincias, límites de RD)
-│   │   └── utils/        mensajes de error en español
+│   │   ├── services/     Conexión con Supabase: auth, reportes, comunidad, jornadas, notificaciones,
+│   │   │                 avisos push, IA, administración, perfiles, roles, seguridad (2FA), plataforma…
+│   │   ├── guards/       authGuard, roleGuard, sessionGuard y guestOnlyGuard
+│   │   ├── models/       Tipos de datos (Profile, Report, CommunityEvent, AppNotification…)
+│   │   ├── constants/    Catálogos (categorías, estados, roles), geografía, permisos y reglas de estados
+│   │   ├── i18n/         Idiomas: claves (messages.ts), diccionario de pantallas (phrases.ts) y traductor
+│   │   └── utils/        Funciones puras: fechas, textos, mapas, multimedia, errores, push, PDF…
 │   ├── shared/                                Piezas reutilizables por cualquier sección
-│   │   ├── components/   icon, logo, skyline (silueta) y topbar (barra superior)
-│   │   ├── validators/   validadores de formularios
+│   │   ├── components/   Barra superior e inferior, tarjetas y detalle de reportes, comentarios,
+│   │   │                 insumos, selector de fotos, asistente, campanita, iconos…
+│   │   ├── directives/   *appCan (mostrar según el rol), contador animado
+│   │   ├── pipes/        | t (traducción)
+│   │   ├── validators/   Validadores de formularios
 │   │   └── shared.module.ts
-│   └── features/                              Una carpeta por sección, con su módulo y sus rutas
-│       ├── landing/      página pública para quien no tiene cuenta (+ landing.content.ts: textos)
-│       ├── home/         inicio con sesión (/inicio): maqueta 3D, cifras y reportes cercanos
-│       ├── explore/      Explorar (/explorar, pública): mapa y lista con filtros
-│       ├── auth/         login, registro, códigos y recuperación (+ auth.constants.ts)
-│       ├── profile/      Mi perfil (RF-05)
-│       ├── verification/ verificación de organizaciones (RF-06)
-│       ├── reports/      nuevo reporte (RF-07)
-│       └── admin/        revisión de verificaciones
-├── theme/_tokens.scss    Colores, tipografías, radios y sombras (variables CSS)
+│   └── features/                              Una carpeta por sección, con su módulo, rutas y páginas
+│       ├── landing/        Página pública (+ landing.content.ts con los textos)
+│       ├── auth/           Acceso, registro, confirmación y recuperación de contraseña
+│       ├── home/           Inicio con sesión: cifras de la comunidad, mapa 3D y reportes cercanos
+│       ├── explore/        Mapa y lista de reportes con filtros, agrupación y mapa de calor (map/)
+│       ├── reports/        Nuevo reporte, mis reportes y edición
+│       ├── report-detail/  Detalle de un reporte: apoyo, comentarios, voluntarios, insumos, historial
+│       ├── events/         Jornadas comunitarias: lista, detalle con QR y formulario
+│       ├── ranking/        Ranking de participación
+│       ├── notifications/  Centro de notificaciones y avisos en el dispositivo
+│       ├── profile/        Mi perfil, puntos y medallas
+│       ├── verification/   Verificación de ONG e instituciones
+│       ├── management/     Gestión de reportes para instituciones y ONG
+│       ├── admin/          Consola de administración (resumen, usuarios, reportes, denuncias…)
+│       ├── settings/       Ajustes: tema, idioma, alertas por zona, 2FA, constancias
+│       ├── open-data/      Datos abiertos y verificación de constancias
+│       └── legal/          Términos de uso y política de privacidad
+├── theme/_tokens.scss    Colores, tipografías, radios y sombras (variables CSS, tema claro y oscuro)
 ├── styles/               Estilos compartidos por las páginas internas
-├── global.scss           Punto de entrada de los estilos globales
-└── assets/               Imágenes (licencias en images/README.md) e iconos
+└── assets/               Imágenes, iconos y supabase-config.json (generado desde .env)
 supabase/
-├── migrations/           Cambios de la base de datos, en orden
-├── setup-completo.sql    Todas las migraciones juntas (generado con npm.cmd run supabase:setup)
+├── migrations/           Cambios de la base de datos, en orden (no se editan las ya aplicadas)
+├── setup-completo.sql    Todas las migraciones juntas (npm.cmd run supabase:setup)
+├── functions/            Funciones del servidor (Deno)
+│   ├── _shared/          Código compartido: Gemini, Web Push, resumen semanal, datos abiertos
+│   ├── assistant-chat/   Asistente con IA (RF-47)
+│   ├── classify-report-photo/  Categoría sugerida por foto (RF-44)
+│   ├── weekly-digest/    Resumen semanal por correo (RF-35)
+│   ├── send-push/        Avisos con la app cerrada (RF-34)
+│   └── public-api/       API pública de datos abiertos (RF-57)
 └── templates/            Plantillas de correo
-scripts/                  Utilidades: arrancar el servidor, sincronizar .env y generar el SQL
-docs/design/              Bocetos y material de diseño
+tests/                    Pruebas de la base de datos, de las funciones y revisiones automáticas
+android/, ios/            App nativa con Capacitor (npx.cmd cap sync)
+scripts/                  Servidor local, .env, SQL completo, claves de avisos, copias de seguridad
+docs/                     Diseño (design/) e informes del proyecto (informes/)
 ```
 
 **Convenciones**
-- Cada componente tiene sus archivos `.ts`, `.html` y `.scss` en su propia carpeta.
+- Cada componente tiene sus archivos `.ts`, `.html` y `.scss` en su propia carpeta; las pruebas van al lado (`*.spec.ts`).
 - Una página nueva va en `features/<sección>/pages/<página>/` y se declara en el módulo de su sección.
 - Un servicio que usan varias secciones va en `core/services/`; sus tipos, en `core/models/`.
-- Los textos fijos y los datos de ejemplo van en archivos aparte (`*.content.ts`, `*.constants.ts`), no dentro del componente.
-- Para cambiar la base de datos, crea una migración nueva en `supabase/migrations/` (no edites las ya aplicadas) y ejecuta `npm.cmd run supabase:setup`.
+- Las funciones sin estado (fechas, textos, mapas) van en `core/utils/` y se reutilizan; no se copian en cada componente.
+- Los textos fijos y los datos de ejemplo van en archivos aparte (`*.content.ts`, `*.constants.ts`), no dentro del componente. Un texto nuevo de pantalla se agrega también a `core/i18n/phrases.ts`.
+- Para cambiar la base de datos, crea una migración nueva en `supabase/migrations/` y ejecuta `npm.cmd run supabase:setup`.
+
+## Pruebas
+
+| Comando | Qué prueba |
+|---|---|
+| `npm.cmd test` | La app (componentes, servicios, guardas, traducción) |
+| `npm.cmd run lint` | Reglas de estilo y errores comunes del código |
+| `npm.cmd run test:db` | La base de datos real (`setup-completo.sql`) en un Postgres en memoria que imita Supabase: permisos, RLS, flujos completos de cada módulo |
+| `npm.cmd run test:functions` | Las funciones del servidor con la red simulada (IA, resumen, avisos push con cifrado comparado contra la librería de referencia, API pública) |
+| `npm.cmd run audit` | Que cada consulta de la app coincida con las tablas, columnas, funciones y permisos de la base de datos, y que todos los enlaces lleven a rutas que existen |
+
+Ninguna prueba usa el proyecto real de Supabase ni claves reales.
 
 ## Colaborar
 

@@ -17,6 +17,7 @@ import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { distanceKm, greetingFor, timeAgo, type LatLng } from '../../../../core/utils/geo';
 import { dailyCounts, sparklinePath } from '../../../../core/utils/charts';
 import { STATUS_COLORS } from '../../../../shared/components/community-scene/community-scene.component';
+import { initialsOf } from '../../../../core/utils/text';
 
 type Tab = 'recientes' | 'cercanos' | 'mios';
 
@@ -206,7 +207,7 @@ export class HomePage implements OnInit, OnDestroy {
   }
 
   initialsOf(name: string): string {
-    return name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('');
+    return initialsOf(name);
   }
 
   // ---------- Cabecera ----------
@@ -217,7 +218,7 @@ export class HomePage implements OnInit, OnDestroy {
 
   get initials(): string {
     const name = this.profile?.full_name?.trim() || '?';
-    return name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
+    return initialsOf(name);
   }
 
   get place(): string | null {

@@ -14,6 +14,7 @@ import { VerificationService } from '../../../../core/services/verification.serv
 import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { BADGES, levelProgress, type Progress } from '../../../../core/models/engagement.model';
 import { EngagementService } from '../../../../core/services/engagement.service';
+import { initialsOf } from '../../../../core/utils/text';
 
 @Component({
   selector: 'app-profile',
@@ -133,7 +134,7 @@ export class ProfilePage implements OnInit {
 
   get initials(): string {
     const name = this.profile?.full_name?.trim() || '?';
-    return name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
+    return initialsOf(name);
   }
 
   get bioLength(): number {

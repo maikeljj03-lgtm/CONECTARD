@@ -1,4 +1,5 @@
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
 import { Subscription } from 'rxjs';
 import { NOTIFICATION_ICONS, type AppNotification } from '../../../../core/models/engagement.model';
 import { NotificationsService } from '../../../../core/services/notifications.service';
@@ -43,6 +44,8 @@ export class NotificationsPage implements OnInit, OnDestroy {
   filter: Filter = 'todas';
   error = '';
   browserEnabled = false;
+  /** Dentro de la app de Android o iPhone (Capacitor) no hay Web Push: los avisos llegan con la app abierta. */
+  readonly nativeApp = Capacitor.isNativePlatform();
   /** Avisos con la app cerrada activos en este dispositivo (RF-34). */
   pushActive = false;
   pushNote = '';

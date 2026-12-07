@@ -5,7 +5,19 @@
   <key>CAPACITOR_DEBUG</key>
 	<string>$(CAPACITOR_DEBUG)</string>
 	<key>CFBundleDevelopmentRegion</key>
-	<string>en</string>
+	<string>es</string>
+	<key>NSCameraUsageDescription</key>
+	<string>ConectaRD usa la cámara para tomar fotos y videos de los problemas que reportas y para escanear el código QR de las jornadas.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>ConectaRD usa el micrófono para grabar videos con sonido y para dictar la descripción de tus reportes.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>ConectaRD usa tu ubicación para marcar dónde está el problema que reportas y mostrarte los reportes cercanos.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>ConectaRD necesita acceso a tus fotos para que puedas adjuntarlas a un reporte o a tu perfil.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>ConectaRD puede guardar en tus fotos la constancia o el código QR que descargues.</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>ConectaRD convierte tu voz en texto cuando dictas la descripción de un reporte.</string>
 	<key>CFBundleDisplayName</key>
         <string>ConectaRD</string>
 	<key>CFBundleExecutable</key>

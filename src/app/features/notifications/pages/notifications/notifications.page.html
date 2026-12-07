@@ -11,7 +11,15 @@
     </header>
 
     <!-- Avisos del navegador (RF-34) -->
-    @if (notifications.browserSupported) {
+    @if (nativeApp) {
+      <div class="card browser-card">
+        <span class="browser-card__icon"><app-icon name="bell"></app-icon></span>
+        <div class="browser-card__text">
+          <strong>Avisos en esta app</strong>
+          <small>Aquí verás al instante los cambios de tus reportes mientras ConectaRD está abierta. Para recibir avisos con la app cerrada, abre ConectaRD en el navegador del teléfono, instálala desde ahí y activa los avisos.</small>
+        </div>
+      </div>
+    } @else if (notifications.browserSupported) {
       <div class="card browser-card">
         <span class="browser-card__icon"><app-icon name="bell"></app-icon></span>
         <div class="browser-card__text">

@@ -1,8 +1,8 @@
 import { Injectable, inject } from '@angular/core';
-import { FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js';
 import type { ReportCategoryValue } from '../constants/catalogs';
 import { analysisCopy } from '../utils/media';
 import { AuthService } from './auth.service';
+import { functionErrorInfo, functionNotDeployed } from '../utils/function-errors';
 
 /** Sugerencia a partir de la foto (RF-44). La persona decide si la usa. */
 export interface PhotoSuggestion {
@@ -75,18 +75,11 @@ export class AiService {
     const client = await this.auth.supabase();
     const { data, error } = await client.functions.invoke<T>(name, { body });
     if (!error && data) return data;
-    if (error instanceof FunctionsHttpError || error instanceof FunctionsRelayError) {
-      const response = error.context instanceof Response ? error.context : undefined;
-      const status = response?.status ?? 0;
-      let message = '';
-      try {
-        const payload = (await response?.json()) as { error?: string; message?: string } | undefined;
-        message = payload?.error ?? payload?.message ?? '';
-      } catch {
-        message = '';
-      }
+    const info = await functionErrorInfo(error);
+    if (info) {
+      const { status, message } = info;
       // Supabase puede enviar el 404 desde el runtime de funciones o desde el relay.
-      if (status === 404 || /requested function was not found/i.test(message)) {
+      if (functionNotDeployed(info)) {
         throw new AiError('El asistente aún no está publicado en Supabase. El administrador debe desplegar la función assistant-chat.', true);
       }
       // 503: falta configurar la clave del proveedor en los secretos del proyecto.

@@ -2,6 +2,7 @@ import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import type { Profile } from '../../../../core/models/profile.model';
 import { RolesService } from '../../../../core/services/roles.service';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
+import { initialsOf } from '../../../../core/utils/text';
 
 /** Revisión de solicitudes de voluntariado (RF-03). */
 @Component({
@@ -32,7 +33,7 @@ export class AdminVolunteersPage implements OnInit {
   }
 
   initials(name: string): string {
-    return (name.trim() || '?').split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join('');
+    return initialsOf(name);
   }
 
   place(profile: Profile): string {

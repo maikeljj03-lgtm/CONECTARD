@@ -5,6 +5,7 @@ import type { UserRole } from '../../../core/models/profile.model';
 import { CommunityService } from '../../../core/services/community.service';
 import { friendlyDataError } from '../../../core/utils/data-errors';
 import { timeAgo } from '../../../core/utils/geo';
+import { initialsOf } from '../../../core/utils/text';
 
 const MAX_LENGTH = 1000;
 
@@ -76,7 +77,7 @@ export class ReportCommentsComponent implements OnChanges {
 
   initials(comment: ReportComment): string {
     const name = this.displayName(comment);
-    return name.split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('');
+    return initialsOf(name);
   }
 
   canModify(comment: ReportComment): boolean {

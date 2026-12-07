@@ -12,6 +12,7 @@ import { ReportsService } from '../../../../core/services/reports.service';
 import { ReverseGeocodingService } from '../../../../core/services/reverse-geocoding.service';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { validateEventSchedule } from '../../../../core/utils/event-validation';
+import { toDateInput, toTimeInput } from '../../../../core/utils/dates';
 
 /** Crear o editar una jornada comunitaria ligada a uno o más reportes (RF-27). */
 @Component({
@@ -341,18 +342,6 @@ export class EventFormPage implements OnInit, OnDestroy {
       this.changeDetector.markForCheck();
     }
   }
-}
-
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-function toDateInput(date: Date): string {
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}
-
-function toTimeInput(date: Date): string {
-  return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
 }
 
 function normalizePlace(value: string): string {

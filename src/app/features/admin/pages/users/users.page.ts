@@ -11,6 +11,7 @@ import { csvFilename, downloadCsv, toCsv } from '../../../../core/utils/csv';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { timeAgo } from '../../../../core/utils/geo';
 import { STATUS_COLORS } from '../../../../shared/components/community-scene/community-scene.component';
+import { initialsOf } from '../../../../core/utils/text';
 
 const PAGE_SIZE = 20;
 
@@ -83,7 +84,7 @@ export class AdminUsersPage implements OnInit {
   }
 
   initials(name: string): string {
-    return (name || '?').split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('');
+    return initialsOf(name);
   }
 
   ago(iso: string | null): string {

@@ -16,6 +16,7 @@ import { RolesService } from '../../../../core/services/roles.service';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { timeAgo } from '../../../../core/utils/geo';
 import { STATUS_COLORS } from '../../../../shared/components/community-scene/community-scene.component';
+import { initialsOf } from '../../../../core/utils/text';
 
 interface MediaView {
   url: string;
@@ -232,7 +233,7 @@ export class ReportDetailPage implements OnInit {
   }
 
   initials(name: string | null): string {
-    return (name || '?').split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('');
+    return initialsOf(name);
   }
 
   step(direction: -1 | 1): void {

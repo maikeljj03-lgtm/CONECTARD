@@ -3,6 +3,7 @@ import { registerLocaleData } from '@angular/common';
 import localeEsDo from '@angular/common/locales/es-DO';
 import localeFrHt from '@angular/common/locales/fr-HT';
 import { BrowserModule } from '@angular/platform-browser';
+import { Capacitor } from '@capacitor/core';
 import { RouteReuseStrategy } from '@angular/router';
 import { ServiceWorkerModule } from '@angular/service-worker';
 import { IonicModule, IonicRouteStrategy } from '@ionic/angular/lazy';
@@ -25,7 +26,9 @@ registerLocaleData(localeFrHt);
     AppRoutingModule,
     SharedModule,
     // App instalable y con caché sin conexión (RF-48, RF-60). Solo en la versión publicada.
-    ServiceWorkerModule.register('ngsw-worker.js', { enabled: !isDevMode(), registrationStrategy: 'registerWhenStable:30000' }),
+    // En la app nativa (Capacitor) no se usa: los archivos ya vienen dentro del APK, y la caché del
+    // service worker podría seguir mostrando la versión anterior después de instalar una nueva.
+    ServiceWorkerModule.register('ngsw-worker.js', { enabled: !isDevMode() && !Capacitor.isNativePlatform(), registrationStrategy: 'registerWhenStable:30000' }),
   ],
   providers: [
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },

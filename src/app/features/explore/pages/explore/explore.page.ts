@@ -20,6 +20,7 @@ import { STATUS_COLORS } from '../../../../shared/components/community-scene/com
 import { clusterPoints } from '../../map/clustering';
 import { HEAT_GRADIENT, HeatLayer } from '../../map/heat-layer';
 import { clusterIcon, reportIcon } from '../../map/markers';
+import { toDateInput } from '../../../../core/utils/dates';
 
 type Sort = 'recientes' | 'cercanos' | 'apoyados';
 type MapMode = 'marcadores' | 'calor';
@@ -581,7 +582,3 @@ function hasMapCoordinates(report: PublicReport): boolean {
     && isInsideDominicanRepublic(report.latitude, report.longitude);
 }
 
-function toDateInput(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}

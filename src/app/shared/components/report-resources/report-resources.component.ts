@@ -6,6 +6,7 @@ import { ReportMediaService } from '../../../core/services/report-media.service'
 import { ResourcesService, resourceProgress } from '../../../core/services/resources.service';
 import { friendlyDataError } from '../../../core/utils/data-errors';
 import type { ProcessedMedia } from '../../../core/utils/media';
+import { toDateInput } from '../../../core/utils/dates';
 
 type Panel = 'donacion' | 'uso' | null;
 
@@ -205,7 +206,3 @@ export class ReportResourcesComponent implements OnChanges {
   }
 }
 
-function toDateInput(date: Date): string {
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-}

@@ -30,6 +30,9 @@ log.txt
 /ios/App/DerivedData
 /ios/App/build
 
+# Funciones compiladas para las pruebas (npm run test:functions)
+/tests/functions/.dist
+
 # Compiled output
 /dist
 /tmp

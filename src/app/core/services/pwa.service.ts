@@ -1,4 +1,5 @@
 import { Injectable, NgZone, inject } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
 import { BehaviorSubject } from 'rxjs';
 
 /** Evento que el navegador dispara cuando la app se puede instalar (Chrome, Edge, Samsung Internet). */
@@ -62,6 +63,8 @@ export class PwaService {
 
   private initialState(): InstallState {
     if (typeof window === 'undefined') return 'manual';
+    // Dentro de la app de Android o iPhone (Capacitor) ya está "instalada".
+    if (Capacitor.isNativePlatform()) return 'installed';
     const standalone = window.matchMedia?.('(display-mode: standalone)').matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
     if (standalone) return 'installed';
     if (/iphone|ipad|ipod/i.test(navigator.userAgent)) return 'ios';

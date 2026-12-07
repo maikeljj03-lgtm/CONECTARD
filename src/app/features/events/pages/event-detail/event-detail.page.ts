@@ -14,6 +14,7 @@ import { RolesService } from '../../../../core/services/roles.service';
 import { buildIcs } from '../../../../core/utils/calendar';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { rememberReturnUrl } from '../../../../core/utils/return-url';
+import { initialsOf } from '../../../../core/utils/text';
 
 /**
  * Detalle de una jornada (RF-27) con inscripción y pase de lista por QR (RF-28).
@@ -185,7 +186,7 @@ export class EventDetailPage implements OnInit {
   }
 
   initials(name: string | null): string {
-    return (name || '?').split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase() ?? '').join('');
+    return initialsOf(name);
   }
 
   // ---------- Inscripción y asistencia ----------
