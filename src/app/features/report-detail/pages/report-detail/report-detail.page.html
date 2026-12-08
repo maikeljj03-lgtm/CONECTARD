@@ -140,7 +140,7 @@
               <p class="support__count"><strong>{{ report.support_count ?? 0 }}</strong> {{ (report.support_count ?? 0) === 1 ? 'persona dice' : 'personas dicen' }} que les afecta</p>
             </div>
             @if (!signedIn) {
-              <p class="side-hint"><a routerLink="/auth/login">Inicia sesión</a> para apoyar este reporte y darle prioridad.</p>
+              <p class="side-hint"><a routerLink="/auth/login" (click)="rememberCurrentPage()">Inicia sesión</a> para apoyar este reporte y darle prioridad.</p>
             } @else if (report.is_mine) {
               <p class="side-hint">Es tu reporte: los apoyos los dan otras personas afectadas.</p>
             } @else if (isClosed && !report.supported_by_me) {
@@ -192,7 +192,7 @@
             } @else if (signedIn && !canJoinRole && !isClosed) {
               <p class="side-hint">¿Quieres ayudar a resolverlo? <a routerLink="/perfil">Solicita ser voluntario</a> desde tu perfil.</p>
             } @else if (!signedIn && !isClosed) {
-              <p class="side-hint"><a routerLink="/auth/register">Únete</a> como voluntario para ayudar a resolverlo.</p>
+              <p class="side-hint"><a routerLink="/auth/register" [queryParams]="{ rol: 'voluntario' }" (click)="rememberCurrentPage()">Únete</a> como voluntario para ayudar a resolverlo.</p>
             }
           </div>
 

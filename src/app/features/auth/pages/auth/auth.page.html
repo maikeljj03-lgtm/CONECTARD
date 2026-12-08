@@ -295,9 +295,6 @@
                     <button class="btn btn--primary" type="submit" [disabled]="busy || !!oauthBusy">Crear cuenta <app-icon name="arrow-right"></app-icon></button>
                   </form>
 
-                  <div class="auth-divider"><span>o</span></div>
-                  <app-social-login verb="Registrarme con" [disabled]="busy || !!oauthBusy" [busyProvider]="oauthBusy" [enabledProviders]="enabledProviders" (selectProvider)="continueWithProvider($event)"></app-social-login>
-                  <p class="auth-fineprint">Las cuentas creadas con una red social empiezan con perfil de ciudadano.</p>
                   <p class="auth-switch">¿Ya tienes cuenta? <a routerLink="/auth/login">Inicia sesión</a></p>
                 }
               </div>

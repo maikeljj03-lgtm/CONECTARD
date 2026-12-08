@@ -15,6 +15,7 @@ import { ReportsService } from '../../../../core/services/reports.service';
 import { RolesService } from '../../../../core/services/roles.service';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { timeAgo } from '../../../../core/utils/geo';
+import { rememberReturnUrl } from '../../../../core/utils/return-url';
 import { STATUS_COLORS } from '../../../../shared/components/community-scene/community-scene.component';
 import { initialsOf } from '../../../../core/utils/text';
 
@@ -234,6 +235,12 @@ export class ReportDetailPage implements OnInit {
 
   initials(name: string | null): string {
     return initialsOf(name);
+  }
+
+  /** Conserva este reporte para volver a apoyarlo después de iniciar sesión o registrarse. */
+  rememberCurrentPage(): void {
+    const id = this.report?.id ?? this.route.snapshot.paramMap.get('id');
+    if (id) rememberReturnUrl(`/reporte/${id}`);
   }
 
   step(direction: -1 | 1): void {

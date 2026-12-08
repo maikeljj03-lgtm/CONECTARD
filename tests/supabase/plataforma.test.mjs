@@ -65,10 +65,13 @@ await ok('Un factor sin verificar todavía no exige el código', () => as(db, ad
 await db.query(`update auth.mfa_factors set status='verified' where user_id=$1`, [admin]);
 await ok('Con 2FA activado y sesión sin verificar (aal1): pierde los permisos de administración', () => as(db, admin, `select is_admin() a, mfa_satisfied() m`), (r) => r.rows[0].a === false && r.rows[0].m === false ? null : JSON.stringify(r.rows));
 await fails('…y las funciones de administración lo rechazan', () => as(db, admin, `select * from admin_dashboard()`), 'administrador');
+const reportMfa = await report(vecina, { title: 'Reporte protegido con verificación en dos pasos', category: 'baches' });
+await fails('Un administrador con sesión aal1 no puede moderar estados de reportes', () => as(db, admin, `select set_report_status($1, 'rechazado', 'Motivo de prueba')`, [reportMfa]), 'verificación en dos pasos');
 await ok('…y no ve los datos privados de otros', () => as(db, admin, `select count(*)::int n from profiles`), (r) => r.rows[0].n === 1 ? null : `ve ${r.rows[0].n} perfiles`);
 globalThis.__aal[admin] = 'aal2';
 await ok('Tras ingresar el código (aal2) vuelve a ser administrador', () => as(db, admin, `select is_admin() a`), (r) => r.rows[0].a === true ? null : 'no');
 await ok('…y la consola funciona', () => as(db, admin, `select admin_dashboard() d`), (r) => r.rows[0].d?.users ? null : 'sin datos');
+await ok('El administrador con sesión aal2 sí puede moderar el reporte', () => as(db, admin, `select set_report_status($1, 'rechazado', 'Motivo de prueba')`, [reportMfa]));
 await ok('Otro administrador sin 2FA no se ve afectado', () => as(db, admin2, `select is_admin() a`), (r) => r.rows[0].a === true ? null : 'no');
 const rInst = await report(vecina, { title: 'Basura en la esquina del parque', category: 'basura', lat: 18.46, lon: -69.95 });
 await db.query(`insert into auth.mfa_factors (user_id, status) values ($1, 'verified')`, [adn]);

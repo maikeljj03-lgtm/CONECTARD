@@ -29,6 +29,8 @@ export const sessionGuard: CanActivateFn = async (_route, state) => {
       return router.createUrlTree(['/auth/login'], { queryParams: { unverified: '1' } });
     }
     if (user) {
+      // Regreso de Google (?code=...): Google ya verificó la identidad, no se pide código por correo.
+      if (isAuthCallback) auth.trustDevice(user.id);
       const verification = await requireTrustedDevice(auth, router, user);
       if (verification) return verification;
       auth.cacheAuthenticatedUser(user);

@@ -239,7 +239,13 @@ export class EventDetailPage implements OnInit {
   }
 
   goToLogin(): void {
+    rememberReturnUrl(this.router.url);
     void this.router.navigateByUrl('/auth/login');
+  }
+
+  /** Conserva la jornada para regresar y poder inscribirse después de crear/iniciar sesión. */
+  rememberCurrentPage(): void {
+    rememberReturnUrl(this.router.url);
   }
 
   // ---------- Panel de quien organiza ----------

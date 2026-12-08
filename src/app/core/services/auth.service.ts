@@ -12,7 +12,9 @@ import { NATIVE_AUTH_CALLBACK } from '../utils/native-auth';
 export const PENDING_LOGIN_EMAIL = 'conectard.pending-login-email';
 
 /** Dispositivos donde cada cuenta ya confirmó un código: userId → fecha de vencimiento (ms). */
-const TRUSTED_DEVICES_KEY = 'conectard.trusted-devices';
+// v2: las confirmaciones guardadas antes (cuando entrar con Google no pedía código) dejan de valer.
+const TRUSTED_DEVICES_KEY = 'conectard.trusted-devices.v2';
+const OLD_TRUSTED_DEVICES_KEYS = ['conectard.trusted-devices'];
 const TRUST_DAYS = 90;
 
 interface SupabaseRuntimeConfig {
@@ -231,6 +233,11 @@ export class AuthService {
 
   private readTrustedDevices(): Record<string, number> {
     try {
+      for (const key of OLD_TRUSTED_DEVICES_KEYS) localStorage.removeItem(key);
+    } catch {
+      // Sin almacenamiento: no hay nada que limpiar.
+    }
+    try {
       const parsed: unknown = JSON.parse(localStorage.getItem(TRUSTED_DEVICES_KEY) ?? '{}');
       return parsed && typeof parsed === 'object' ? parsed as Record<string, number> : {};
     } catch {
@@ -285,8 +292,12 @@ export class AuthService {
     const client = await this.getClient();
     const { data, error } = await client.auth.exchangeCodeForSession(code);
     if (error) throw error;
-    // El dispositivo se confirma igual que en la web: si es nuevo, authGuard envía el código al correo.
-    if (data.user) this.cacheAuthenticatedUser(data.user);
+    if (data.user) {
+      // Decisión del equipo: quien entra con Google no recibe código por correo (Google ya verificó
+      // la identidad). Con correo y contraseña en un dispositivo nuevo se sigue pidiendo el código.
+      this.trustDevice(data.user.id);
+      this.cacheAuthenticatedUser(data.user);
+    }
   }
 
   /**

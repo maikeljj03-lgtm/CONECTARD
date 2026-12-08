@@ -3,8 +3,8 @@
     <header class="guest-bar">
       <a routerLink="/landing" aria-label="ConectaRD, inicio"><app-logo [size]="30"></app-logo></a>
       <div class="guest-bar__actions">
-        <a class="btn btn--ghost btn--sm" routerLink="/auth/login">Iniciar sesión</a>
-        <a class="btn btn--primary btn--sm" routerLink="/auth/register">Únete</a>
+        <a class="btn btn--ghost btn--sm" routerLink="/auth/login" (click)="rememberCurrentPage()">Iniciar sesión</a>
+        <a class="btn btn--primary btn--sm" routerLink="/auth/register" (click)="rememberCurrentPage()">Únete</a>
       </div>
     </header>
   }
@@ -151,7 +151,7 @@
             @if (event.has_checked_in) {
               <p class="side-ok"><app-icon name="check-circle"></app-icon> Asististe a esta jornada.</p>
             } @else if (!signedIn) {
-              @if (isOpen) { <p class="side-hint"><a routerLink="/auth/register">Únete</a> o <a routerLink="/auth/login">inicia sesión</a> como voluntario para inscribirte.</p> }
+              @if (isOpen) { <p class="side-hint"><a routerLink="/auth/register" [queryParams]="{ rol: 'voluntario' }" (click)="rememberCurrentPage()">Únete</a> o <a routerLink="/auth/login" (click)="rememberCurrentPage()">inicia sesión</a> como voluntario para inscribirte.</p> }
             } @else if (event.is_registered) {
               <p class="side-ok"><app-icon name="check-circle"></app-icon> Estás inscrito.</p>
               @if (isOpen) {
