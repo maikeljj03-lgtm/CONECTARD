@@ -227,3 +227,15 @@
 
 @keyframes fade { from { opacity: 0; } }
 @keyframes slide-in { from { transform: translateX(100%); } }
+
+// En el teléfono: los correos largos no empujan las demás columnas fuera de vista
+// y las casillas de selección tienen tamaño suficiente para el dedo.
+@media (max-width: 640px) {
+  .cell-user {
+    min-width: 0;
+    max-width: 230px;
+    > span:last-child { min-width: 0; }
+    small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+  .table input[type='checkbox'] { width: 22px; height: 22px; }
+}

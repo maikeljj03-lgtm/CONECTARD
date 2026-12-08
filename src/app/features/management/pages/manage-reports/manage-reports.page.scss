@@ -103,7 +103,8 @@
   min-width: 0;
 
   strong { overflow: hidden; color: var(--crd-ink); font-size: 16px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-  small { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; color: var(--crd-text-3); font-size: 12.5px; }
+  small { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; color: var(--crd-text-3); font-size: 12.5px; }
+  .meta-pair { display: inline-flex; align-items: flex-start; gap: 4px; app-icon { flex: none; margin-top: 2px; } }
 }
 
 .manage-item__tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }

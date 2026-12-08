@@ -46,6 +46,11 @@ export const MESSAGES = {
   'common.back': ['Volver', 'Back', 'Retounen'],
   'common.yes': ['Sí', 'Yes', 'Wi'],
   'common.close': ['Cerrar', 'Close', 'Fèmen'],
+  'common.offlineNative': [
+    'Sin conexión. Lo nuevo se cargará cuando vuelva la señal.',
+    'You are offline. New content will load when the connection returns.',
+    'Pa gen koneksyon. Nouvo bagay yo ap chaje lè siyal la tounen.',
+  ],
   'common.offline': [
     'Sin conexión: ves la información guardada. Lo nuevo se cargará cuando vuelva la señal.',
     'You are offline: you are seeing saved information. New content will load when the connection returns.',
@@ -194,6 +199,7 @@ export const MESSAGES = {
   'mfa.disable': ['Desactivar 2FA', 'Turn off 2FA', 'Dezaktive 2FA'],
   'mfa.enabled': ['¡Listo! La verificación en dos pasos quedó activa.', 'Done! Two-step verification is now on.', 'Fini! Verifikasyon an de etap aktive kounye a.'],
   'mfa.disabled': ['Se desactivó la verificación en dos pasos.', 'Two-step verification was turned off.', 'Verifikasyon an de etap dezaktive.'],
+  'mfa.loadError': ['No pudimos revisar tu verificación en dos pasos. Revisa tu conexión y vuelve a intentarlo.', 'We could not check your two-step verification. Check your connection and try again.', 'Nou pa t ka verifye verifikasyon an de etap ou. Tcheke koneksyon ou epi eseye ankò.'],
   'mfa.badCode': ['El código no es correcto o ya venció. Prueba con el siguiente.', 'The code is wrong or expired. Try the next one.', 'Kòd la pa bon oswa li ekspire. Eseye pwochen an.'],
   'mfa.challengeTitle': ['Verificación en dos pasos', 'Two-step verification', 'Verifikasyon an de etap'],
   'mfa.challengeHint': [

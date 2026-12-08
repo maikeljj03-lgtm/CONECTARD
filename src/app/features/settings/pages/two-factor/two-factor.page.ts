@@ -35,7 +35,7 @@ export class TwoFactorPage implements OnInit {
       }
       this.factorId = status.factorId;
     } catch {
-      this.error = t('voice.error');
+      this.error = t('mfa.loadError');
     }
     this.changeDetector.markForCheck();
   }

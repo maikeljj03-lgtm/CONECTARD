@@ -128,7 +128,8 @@ export class AdminShellComponent implements OnInit, OnDestroy {
     while (snapshot.firstChild) snapshot = snapshot.firstChild;
     const rawTitle = (snapshot.data['title'] as string) ?? 'Administración';
     const titleKeys: Record<string, MessageKey> = {
-      'Resumen general': 'rf56.admin.title.resumen', 'Usuarios y roles': 'rf56.admin.title.usuarios',
+      'Resumen general': 'rf56.admin.title.resumen', Resumen: 'rf56.admin.title.resumen',
+      'Usuarios y roles': 'rf56.admin.title.usuarios', Usuarios: 'rf56.admin.title.usuarios',
       Reportes: 'rf56.admin.title.reportes', Denuncias: 'rf56.admin.title.denuncias',
       Verificaciones: 'rf56.admin.title.verificaciones', Voluntarios: 'rf56.admin.title.voluntarios',
       Sensores: 'rf56.admin.title.sensores', Catastro: 'rf56.admin.title.catastro', Auditoría: 'rf56.admin.title.auditoria',

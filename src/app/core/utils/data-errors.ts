@@ -29,5 +29,9 @@ export function friendlyDataError(error: unknown): string {
   if (lower.includes('payload too large') || lower.includes('maximum allowed size')) return 'El archivo es demasiado grande.';
   if (lower.includes('mime type') || lower.includes('invalid_mime_type')) return 'Ese tipo de archivo no está permitido.';
   if (lower.includes('fetch')) return 'No pudimos conectar con el servidor. Revisa tu conexión.';
+  // Sesión vencida o inválida (mensajes técnicos de Supabase Auth en inglés).
+  if (/\bjwt\b|auth session missing|session.*(expired|not found)|refresh token|invalid claim/i.test(detail) || code === 'PGRST301' || code === 'PGRST303') {
+    return 'Tu sesión venció. Cierra sesión y vuelve a entrar.';
+  }
   return detail || 'Ocurrió un error. Inténtalo de nuevo.';
 }

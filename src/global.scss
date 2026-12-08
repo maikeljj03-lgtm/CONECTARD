@@ -77,3 +77,18 @@ html, body { background: var(--crd-bg); color: var(--crd-text); }
     transition-duration: .01ms !important;
   }
 }
+
+// En pantallas táctiles, los enlaces sueltos (volver, explorar, "¿la olvidaste?", pie de página…)
+// miden unos 17 px de alto: se les da un área de toque invisible más grande sin mover el diseño.
+@media (pointer: coarse) {
+  .auth-panel__explore, .auth-back, .auth-forgot, .legal-bar__back, .back-link, .panel__link, .link-more,
+  .link--small, .footer__col a, .link-button {
+    position: relative;
+    &::after { position: absolute; inset: -12px -6px; content: ''; }
+  }
+}
+
+// App nativa con el teclado abierto (clase puesta en AppComponent): no tapar el campo que se escribe.
+body.keyboard-open {
+  app-bottom-nav, .chat-fab { display: none !important; }
+}

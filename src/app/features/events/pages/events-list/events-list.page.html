@@ -71,6 +71,7 @@
             </span>
           </a>
         } @empty {
+          @if (!error) {
           <div class="card result event-empty">
             <span class="result__icon"><app-icon name="calendar"></app-icon></span>
             <h2>{{ tab === 'mias' ? ('rf56.events.noMine' | t) : tab === 'pasadas' ? ('rf56.events.noPast' | t) : ('rf56.events.noUpcoming' | t) }}</h2>
@@ -79,6 +80,7 @@
               @else { {{ 'rf56.events.emptyHint' | t }} }
             </p>
           </div>
+          }
         }
       </div>
     }

@@ -18,6 +18,15 @@ const TRUSTED_DEVICES_KEY = 'conectard.trusted-devices.v2';
 const OLD_TRUSTED_DEVICES_KEYS = ['conectard.trusted-devices'];
 const TRUST_DAYS = 90;
 
+/** true si la dirección es de otro servidor (Supabase, mapas…); false para los archivos de la propia app. */
+function isExternalUrl(url: string): boolean {
+  try {
+    return new URL(url, location.href).origin !== location.origin;
+  } catch {
+    return false;
+  }
+}
+
 interface SupabaseRuntimeConfig {
   supabaseUrl: string;
   supabasePublishableKey: string;
@@ -57,6 +66,12 @@ export class AuthService {
     // Videos/fotos pueden tardar más que las peticiones normales; no abortar
     // una subida de 20 MB después del límite de 10 s usado para APIs pequeñas.
     const isStorageUpload = /\/storage\/v1\/object\//i.test(requestUrl);
+    // Si el teléfono ya sabe que no hay red, no hace esperar 10 s: falla al momento con el mismo
+    // error de red que daría el navegador (los archivos propios de la app sí se siguen leyendo).
+    if (typeof navigator !== 'undefined' && navigator.onLine === false && isExternalUrl(requestUrl)) {
+      // code ABORT_ERR: Supabase no reintenta (sin esto espera 1 + 2 + 4 s antes de rendirse).
+      throw Object.assign(new TypeError('Failed to fetch'), { code: 'ABORT_ERR' });
+    }
     const timeoutId = setTimeout(() => controller.abort(new DOMException(
       isStorageUpload ? 'La subida del archivo tardó demasiado.' : 'La solicitud tardó demasiado.',
       'TimeoutError',

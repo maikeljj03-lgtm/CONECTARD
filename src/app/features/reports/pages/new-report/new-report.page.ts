@@ -478,6 +478,7 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
       zoomControl: true,
       minZoom: 6,
       maxZoom: 18,
+      zoomSnap: 0.5,
       maxBounds: countryBounds.pad(0.03),
       maxBoundsViscosity: 1,
     });
@@ -538,7 +539,10 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
         return;
       }
       this.manualPointVersion++;
-      this.setLocation(event.latlng.lat, event.latlng.lng);
+      // Con el país entero a la vista, un toque con el dedo cae a kilómetros del lugar real:
+      // acercamos el mapa al punto para que se pueda afinar arrastrando el marcador.
+      const zoom = this.map && this.map.getZoom() < 13 ? 15 : undefined;
+      this.setLocation(event.latlng.lat, event.latlng.lng, zoom);
     }));
     this.resizeObserver = new ResizeObserver(frame);
     this.resizeObserver.observe(element);

@@ -875,7 +875,8 @@
 
 @keyframes app-spin { to { transform: rotate(360deg); } }
 
-// Espacio para la barra inferior del teléfono.
+// Espacio para la barra inferior del teléfono y el botón flotante del asistente,
+// para que el último botón de cada página (por ejemplo, "Enviar reporte") no quede tapado.
 @media (max-width: 760px) {
-  .app-content .page { padding-bottom: 120px; }
+  .app-content .page { padding-bottom: calc(160px + env(safe-area-inset-bottom, 0px)); }
 }

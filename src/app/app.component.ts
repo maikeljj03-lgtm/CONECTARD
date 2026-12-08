@@ -1,4 +1,6 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, inject } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
+import { Keyboard } from '@capacitor/keyboard';
 import { Subscription } from 'rxjs';
 import { applyDocumentLanguage } from './core/i18n/i18n';
 import { PreferencesService } from './core/services/preferences.service';
@@ -21,10 +23,21 @@ export class AppComponent implements OnDestroy {
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly subscription: Subscription;
   online = true;
+  /** En la app nativa no hay caché sin conexión (el service worker solo funciona en la web). */
+  readonly native = Capacitor.isNativePlatform();
 
   constructor() {
     applyDocumentLanguage(this.preferences.language);
     this.nativeAuth.start();
+    // App nativa: con el teclado abierto, la barra inferior y el botón del asistente suben con él
+    // y tapan el campo donde se escribe (por ejemplo, un comentario). Se ocultan mientras tanto.
+    if (this.native) {
+      void Keyboard.addListener('keyboardWillShow', () => document.body.classList.add('keyboard-open'));
+      void Keyboard.addListener('keyboardWillHide', () => document.body.classList.remove('keyboard-open'));
+      // Android solo desplaza hasta el campo, no hasta su botón: en formularios cortos (comentar,
+      // responder) el botón "Comentar" quedaba debajo del teclado. Se muestra el formulario entero.
+      void Keyboard.addListener('keyboardDidShow', () => revealActiveForm());
+    }
     this.subscription = this.pwa.online$.subscribe((online) => {
       this.online = online;
       this.changeDetector.markForCheck();
@@ -45,4 +58,15 @@ export class AppComponent implements OnDestroy {
     if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
     main.focus();
   }
+}
+
+/** Desplaza para que se vea completo el formulario corto donde se está escribiendo (campo + botón de enviar). */
+function revealActiveForm(): void {
+  const active = document.activeElement;
+  if (!(active instanceof HTMLElement) || !active.matches('input, textarea')) return;
+  const form = active.closest('form');
+  const visibleHeight = window.visualViewport?.height ?? window.innerHeight;
+  // Un formulario largo (como "Nuevo reporte") no cabe: ahí se deja solo el campo a la vista.
+  if (!form || form.getBoundingClientRect().height > visibleHeight * 0.8) return;
+  form.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }

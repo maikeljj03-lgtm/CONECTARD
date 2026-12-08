@@ -215,7 +215,7 @@ export class EventFormPage implements OnInit, OnDestroy {
     this.selectedLatitude = latitude;
     this.selectedLongitude = longitude;
     this.setMapMarker(latitude, longitude);
-    if (moveMap) this.map?.flyTo([latitude, longitude], 15, { duration: 0.5 });
+    if (moveMap) this.map?.flyTo([latitude, longitude], Math.max(this.map.getZoom(), 15), { duration: 0.5 });
     void this.fillLocationFromCoordinates(latitude, longitude);
   }
 

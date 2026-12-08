@@ -25,4 +25,12 @@ describe('Mensajes de error de Supabase', () => {
     expect(message).toContain('20261125000000_atomic_event_save.sql');
     expect(message).toContain('SQL Editor');
   });
+
+  it('traduce los errores técnicos de sesión vencida', () => {
+    expect(friendlyDataError({ message: 'JWT not in base64url format' })).toBe('Tu sesión venció. Cierra sesión y vuelve a entrar.');
+    expect(friendlyDataError({ message: 'Auth session missing!' })).toBe('Tu sesión venció. Cierra sesión y vuelve a entrar.');
+    expect(friendlyDataError({ code: 'PGRST303', message: 'JWT expired' })).toBe('Tu sesión venció. Cierra sesión y vuelve a entrar.');
+    // Los mensajes propios en español se siguen mostrando tal cual.
+    expect(friendlyDataError({ code: '42501', message: 'Para sumarte necesitas ser voluntario.' })).toBe('Para sumarte necesitas ser voluntario.');
+  });
 });

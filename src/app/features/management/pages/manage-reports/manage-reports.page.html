@@ -57,7 +57,7 @@
                     <span class="manage-item__category"><app-icon [name]="categoryOf(report).icon"></app-icon>{{ categoryOf(report).label }}</span>
                   </span>
                   <strong>{{ report.title }}</strong>
-                  <small><app-icon name="map-pin"></app-icon> {{ place(report) }} · <app-icon name="clock"></app-icon> {{ waiting(report) }}</small>
+                  <small><span class="meta-pair"><app-icon name="map-pin"></app-icon> {{ place(report) }}</span><span class="meta-pair"><app-icon name="clock"></app-icon> {{ waiting(report) }}</span></small>
                 </span>
                 <app-icon class="manage-item__chevron" name="chevron-down"></app-icon>
               </button>
@@ -126,6 +126,7 @@
               }
             </article>
           } @empty {
+          @if (!error) {
             <div class="card result">
               <span class="result__icon"><app-icon name="inbox"></app-icon></span>
               <h2>{{ search ? 'Ningún reporte coincide con la búsqueda' : (filter === 'activos' ? 'No hay reportes pendientes' : 'No hay reportes en este estado') }}</h2>
@@ -139,6 +140,7 @@
               }
             </div>
           }
+        }
         </div>
       }
     }

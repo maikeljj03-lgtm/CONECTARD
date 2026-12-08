@@ -77,11 +77,13 @@
             <button type="button" class="notif__remove" (click)="remove(item, $event)" aria-label="Borrar notificación"><app-icon name="x"></app-icon></button>
           </li>
         } @empty {
+          @if (!error) {
           <li class="card result">
             <span class="result__icon"><app-icon name="bell"></app-icon></span>
             <h2>{{ filter === 'sin_leer' ? 'Estás al día' : 'Aún no tienes notificaciones' }}</h2>
             <p class="muted">Aquí verás cuándo cambia el estado de tus reportes, quién comenta o se suma, y las medallas que ganes.</p>
           </li>
+        }
         }
       </ul>
     }

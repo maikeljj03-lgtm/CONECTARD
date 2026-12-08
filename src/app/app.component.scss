@@ -1,4 +1,4 @@
-// Aviso de "sin conexión" (RF-60): arriba, por encima de todo, sin tapar la navegación inferior.
+// Aviso de "sin conexión" (RF-60): en computadora va arriba, por encima de todo.
 .offline-banner {
   position: fixed;
   top: calc(8px + env(safe-area-inset-top, 0px));
@@ -17,4 +17,19 @@
   font-weight: 600;
   box-shadow: var(--crd-shadow);
   transform: translateX(-50%);
+}
+
+// En el teléfono, arriba taparía la barra (campana, ajustes, salir): va abajo, a la izquierda
+// del botón del asistente y por encima de la barra inferior.
+@media (max-width: 760px) {
+  .offline-banner {
+    top: auto;
+    right: 76px;
+    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    left: 12px;
+    width: auto;
+    max-width: none;
+    border-radius: 16px;
+    transform: none;
+  }
 }

@@ -180,7 +180,8 @@
     transition: background .2s, color .2s, transform .15s;
 
     app-icon { font-size: 20px; transition: transform .3s cubic-bezier(.2, .9, .3, 1.5); }
-    &:hover:not(:disabled) { background: var(--crd-surface-2); }
+    // Solo con mouse: en pantallas táctiles el :hover queda pegado tras tocar y tapaba el color de "Te afecta".
+    @media (hover: hover) { &:hover:not(:disabled):not(.is-active) { background: var(--crd-surface-2); } }
     &:active:not(:disabled) { transform: scale(.98); }
 
     &.is-active {

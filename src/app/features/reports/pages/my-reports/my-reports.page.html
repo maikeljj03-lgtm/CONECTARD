@@ -72,12 +72,14 @@
             }
           </article>
         } @empty {
+          @if (!error) {
           <div class="card result">
             <span class="result__icon"><app-icon name="file-text"></app-icon></span>
             <h2>Aún no has creado reportes</h2>
             <p class="muted">Cuando veas un problema en tu comunidad, repórtalo y aquí verás su avance.</p>
             <div class="actions actions--center"><a class="btn btn--primary" routerLink="/reportes/nuevo"><app-icon name="plus"></app-icon> Crear un reporte</a></div>
           </div>
+        }
         }
       </div>
     }

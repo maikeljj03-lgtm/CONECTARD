@@ -156,7 +156,7 @@
                   <div class="field">
                     <div class="field__label-row">
                       <label class="field__label" for="login-password">Contraseña</label>
-                      <a routerLink="/auth/forgot-password">¿La olvidaste?</a>
+                      <a class="auth-forgot" routerLink="/auth/forgot-password">¿La olvidaste?</a>
                     </div>
                     <div class="field__control" [class.is-invalid]="loginForm.controls['password'].invalid && loginForm.controls['password'].touched">
                       <app-icon class="field__icon" name="lock"></app-icon>
