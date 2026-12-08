@@ -190,7 +190,27 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
     if (this.sending || this.created) return;
     if (this.form.invalid) {
       this.form.markAllAsTouched();
-      this.message = !this.hasLocation ? 'Marca en el mapa dónde está el problema.' : 'Revisa los campos marcados.';
+      if (!this.hasLocation) {
+        this.message = 'Marca en el mapa dónde está el problema.';
+      } else {
+        const labels: Record<string, string> = {
+          title: t('new.titleLabel'),
+          category: t('new.category'),
+          description: t('new.description'),
+          latitude: t('new.step3'),
+          longitude: t('new.step3'),
+          address: t('new.reference'),
+          province: t('new.province'),
+          municipality: t('new.municipality'),
+          sector: t('new.sector'),
+        };
+        const invalidFields = [...new Set(Object.entries(this.form.controls)
+          .filter(([, control]) => control.invalid)
+          .map(([name]) => labels[name] ?? name))];
+        this.message = invalidFields.length
+          ? t('new.invalidFields', { fields: invalidFields.join(', ') })
+          : 'Revisa los campos marcados.';
+      }
       return;
     }
     if (this.mediaProcessing) {
@@ -297,6 +317,11 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
     this.form.patchValue(draft.values, { emitEvent: false });
     this.media = draft.media ?? [];
     this.restoringDraft = false;
+    const { latitude, longitude } = draft.values;
+    if (this.map && latitude !== null && latitude !== undefined && longitude !== null && longitude !== undefined) {
+      this.showMarker(latitude, longitude);
+      this.map.setView([latitude, longitude], 16);
+    }
     this.draftStatus = t('new.draftRestored');
   }
 
@@ -463,7 +488,10 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
       this.map?.invalidateSize();
       if (!framed && element.clientWidth > 0 && element.clientHeight > 0) {
         framed = true;
-        this.map?.fitBounds(countryBounds, { padding: [10, 10] });
+        const latitude = this.form.controls.latitude.value;
+        const longitude = this.form.controls.longitude.value;
+        if (latitude !== null && longitude !== null) this.map?.setView([latitude, longitude], 16);
+        else this.map?.fitBounds(countryBounds, { padding: [10, 10] });
       }
     };
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -498,6 +526,12 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
       interactive: false,
     }).addTo(this.map);
 
+    // Un borrador puede traer coordenadas guardadas antes de que Leaflet exista.
+    // Vuelve a dibujar el marcador para que el punto restaurado sea visible y editable.
+    const latitude = this.form.controls.latitude.value;
+    const longitude = this.form.controls.longitude.value;
+    if (latitude !== null && longitude !== null) this.showMarker(latitude, longitude);
+
     this.map.on('click', (event: L.LeafletMouseEvent) => this.zone.run(() => {
       if (!isInsideDominicanRepublic(event.latlng.lat, event.latlng.lng)) {
         this.locationHint = 'Elige un punto dentro de República Dominicana.';
@@ -514,6 +548,13 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
   private setLocation(lat: number, lng: number, zoom?: number, hintPrefix = ''): void {
     this.form.patchValue({ latitude: lat, longitude: lng });
     void this.fillAdministrativeAddress(lat, lng, hintPrefix);
+    if (!this.map) return;
+    this.showMarker(lat, lng);
+    if (zoom) this.map.flyTo([lat, lng], zoom, { duration: .6 });
+    this.changeDetector.markForCheck();
+  }
+
+  private showMarker(lat: number, lng: number): void {
     if (!this.map) return;
     const icon = L.divIcon({ className: 'pick-marker', html: '<span></span>', iconSize: [30, 30], iconAnchor: [15, 28] });
     if (this.marker) {
@@ -533,8 +574,6 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
         }
       }));
     }
-    if (zoom) this.map.flyTo([lat, lng], zoom, { duration: .6 });
-    this.changeDetector.markForCheck();
   }
 
   private async fillAdministrativeAddress(lat: number, lng: number, hintPrefix = ''): Promise<void> {

@@ -69,6 +69,7 @@ export const MESSAGES = {
   'new.description': ['Descripción', 'Description', 'Deskripsyon'],
   'new.descriptionPlaceholder': ['¿Desde cuándo ocurre? ¿A quién afecta? ¿Hay algún riesgo?', 'Since when has it happened? Who does it affect? Is there any risk?', 'Depi kilè sa ap pase? Ki moun li afekte? Èske gen yon risk?'],
   'new.descriptionError': ['Describe el problema con al menos 10 caracteres.', 'Describe the problem in at least 10 characters.', 'Dekri pwoblèm nan ak omwen 10 karaktè.'],
+  'new.invalidFields': ['Corrige estos campos: {fields}.', 'Correct these fields: {fields}.', 'Korije chan sa yo: {fields}.'],
   'new.step2': ['Fotos o video', 'Photos or video', 'Foto oswa videyo'],
   'new.recommended': ['(recomendado)', '(recommended)', '(rekòmande)'],
   'new.photoHint': [

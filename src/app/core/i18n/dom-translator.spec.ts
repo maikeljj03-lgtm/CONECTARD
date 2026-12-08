@@ -109,9 +109,14 @@ describe('Diccionario de la app', () => {
 
   it('traduce textos reales de varias pantallas', () => {
     const en = new PhraseBook(PHRASES, 1);
+    const ht = new PhraseBook(PHRASES, 2);
     expect(en.translate('Lo que pasa a tu alrededor')).toBe('What is happening around you');
     expect(en.translate('Jornadas comunitarias')).toBe('Community days');
     expect(en.translate('Tus reportes · 3 abiertos, 2 resueltos')).toBe('Your reports · 3 open, 2 solved');
-    expect(new PhraseBook(PHRASES, 2).translate('Política de privacidad')).toBe('Règ konfidansyalite');
+    expect(en.translate('Selecciona el lugar en el mapa')).toBe('Select the location on the map');
+    expect(en.translate('Ubicación seleccionada: La Vega, La Vega')).toBe('Location selected: La Vega, La Vega');
+    expect(ht.translate('Toca el mapa o arrastra el marcador. La provincia, el municipio y el punto de encuentro se completan automáticamente.'))
+      .toBe('Tape kat la oswa trennen makè a. Pwovens lan, minisipalite a ak pwen rankont lan ap ranpli otomatikman.');
+    expect(ht.translate('Política de privacidad')).toBe('Règ konfidansyalite');
   });
 });

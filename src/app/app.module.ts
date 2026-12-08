@@ -6,7 +6,8 @@ import { BrowserModule } from '@angular/platform-browser';
 import { Capacitor } from '@capacitor/core';
 import { RouteReuseStrategy } from '@angular/router';
 import { ServiceWorkerModule } from '@angular/service-worker';
-import { IonicModule, IonicRouteStrategy } from '@ionic/angular/lazy';
+import { IonicRouteStrategy } from '@ionic/angular/lazy';
+import { provideIonicAngular } from '@ionic/angular';
 
 import { AppRoutingModule } from './app-routing.module';
 import { AppComponent } from './app.component';
@@ -22,7 +23,6 @@ registerLocaleData(localeFrHt);
   declarations: [AppComponent],
   imports: [
     BrowserModule,
-    IonicModule.forRoot(),
     AppRoutingModule,
     SharedModule,
     // App instalable y con caché sin conexión (RF-48, RF-60). Solo en la versión publicada.
@@ -31,6 +31,7 @@ registerLocaleData(localeFrHt);
     ServiceWorkerModule.register('ngsw-worker.js', { enabled: !isDevMode() && !Capacitor.isNativePlatform(), registrationStrategy: 'registerWhenStable:30000' }),
   ],
   providers: [
+    provideIonicAngular(),
     { provide: RouteReuseStrategy, useClass: IonicRouteStrategy },
     { provide: LOCALE_ID, useFactory: () => dateLocale() },
   ],
