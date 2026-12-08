@@ -1,3 +1,4 @@
+import { deliverFile } from './files';
 // Exportación a CSV (RF-41). Compatible con Excel en español: separador ";" y BOM UTF-8
 // para que las tildes y la ñ se vean bien.
 
@@ -22,14 +23,9 @@ export function toCsv<T>(rows: T[], columns: CsvColumn<T>[], separator = ';'): s
   return lines.join('\r\n');
 }
 
-/** Descarga el CSV en el navegador. */
-export function downloadCsv(filename: string, csv: string): void {
-  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' });
-  const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
-  link.download = filename;
-  link.click();
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+/** Entrega el CSV: descarga en el navegador; en la app nativa, guardar o compartir. */
+export function downloadCsv(filename: string, csv: string): Promise<void> {
+  return deliverFile(filename, new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
 }
 
 /** Nombre de archivo con la fecha: conectard-reportes-2026-11-17.csv */

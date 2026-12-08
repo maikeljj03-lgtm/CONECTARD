@@ -6,7 +6,8 @@ import { PwaService } from './pwa.service';
 import { forgetPushDevice } from '../utils/push';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
-import { NATIVE_AUTH_CALLBACK } from '../utils/native-auth';
+import { NATIVE_AUTH_CALLBACK, setNativeAuthNext } from '../utils/native-auth';
+import { setPublicAppUrl } from '../utils/public-url';
 
 /** Correo que está esperando el código de acceso (lo leen el guard y la pantalla del código). */
 export const PENDING_LOGIN_EMAIL = 'conectard.pending-login-email';
@@ -21,6 +22,7 @@ interface SupabaseRuntimeConfig {
   supabaseUrl: string;
   supabasePublishableKey: string;
   signupOtpEnabled?: boolean;
+  appUrl?: string;
 }
 
 /** Respuesta pública de GET /auth/v1/settings (solo lo que usamos). */
@@ -109,6 +111,7 @@ export class AuthService {
     }
 
     this.signupOtpEnabled = config.signupOtpEnabled === true;
+    setPublicAppUrl(config.appUrl);
     this.supabaseUrl = config.supabaseUrl;
     this.supabasePublishableKey = config.supabasePublishableKey;
 
@@ -212,8 +215,20 @@ export class AuthService {
     const client = await this.getClient();
     return client.auth.signInWithOtp({
       email,
-      options: { shouldCreateUser: false, emailRedirectTo: `${window.location.origin}/auth/login` },
+      options: { shouldCreateUser: false, emailRedirectTo: this.emailRedirect('/auth/login', '/inicio') },
     });
+  }
+
+  /**
+   * Dirección a la que lleva el enlace de un correo de acceso. En el navegador, una página de la web;
+   * en la app nativa, la dirección propia de la app (la abre de nuevo y NativeAuthService sigue a nativePath).
+   */
+  private emailRedirect(webPath: string, nativePath: string): string {
+    if (Capacitor.isNativePlatform()) {
+      setNativeAuthNext(nativePath);
+      return NATIVE_AUTH_CALLBACK;
+    }
+    return `${window.location.origin}${webPath}`;
   }
 
   // ---------- Dispositivos de confianza ----------
@@ -251,7 +266,7 @@ export class AuthService {
       email: email.trim().toLowerCase(),
       options: {
         shouldCreateUser: false,
-        emailRedirectTo: `${window.location.origin}/auth/login`,
+        emailRedirectTo: this.emailRedirect('/auth/login', '/inicio'),
       },
     });
   }
@@ -273,7 +288,7 @@ export class AuthService {
       // (lo recibe NativeAuthService). Google no permite iniciar sesión dentro de la app.
       const result = await client.auth.signInWithOAuth({
         provider,
-        options: { redirectTo: NATIVE_AUTH_CALLBACK, skipBrowserRedirect: true, ...providerOptions(provider) },
+        options: { redirectTo: this.emailRedirect('/landing', '/inicio'), skipBrowserRedirect: true, ...providerOptions(provider) },
       });
       if (!result.error && result.data.url) await Browser.open({ url: result.data.url, presentationStyle: 'popover' });
       return result;
@@ -327,7 +342,7 @@ export class AuthService {
       email,
       password,
       options: {
-        emailRedirectTo: `${window.location.origin}/auth/login`,
+        emailRedirectTo: this.emailRedirect('/auth/login', '/inicio'),
         data: {
           full_name: profile.fullName,
           requested_role: profile.requestedRole,
@@ -356,7 +371,7 @@ export class AuthService {
     return client.auth.resend({
       type: 'signup',
       email: email.trim().toLowerCase(),
-      options: { emailRedirectTo: `${window.location.origin}/auth/login` },
+      options: { emailRedirectTo: this.emailRedirect('/auth/login', '/inicio') },
     });
   }
 
@@ -365,13 +380,14 @@ export class AuthService {
     return client.auth.resend({
       type: 'signup',
       email: email.trim().toLowerCase(),
+      options: { emailRedirectTo: this.emailRedirect('/auth/login', '/inicio') },
     });
   }
 
   async sendPasswordReset(email: string) {
     const client = await this.getClient();
     return client.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-      redirectTo: `${window.location.origin}/auth/reset-password`,
+      redirectTo: this.emailRedirect('/auth/reset-password', '/auth/reset-password'),
     });
   }
 

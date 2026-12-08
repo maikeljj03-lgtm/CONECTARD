@@ -95,7 +95,7 @@ export class AdminAuditPage implements OnInit {
   async exportCsv(): Promise<void> {
     try {
       const all = await this.admin.audit({ action: this.action, target: this.target, limit: 500, offset: 0 });
-      downloadCsv(csvFilename('auditoria'), toCsv(all, [
+      await downloadCsv(csvFilename('auditoria'), toCsv(all, [
         { header: 'Fecha', value: (e) => new Date(e.created_at).toLocaleString(dateLocale()) },
         { header: 'Administrador', value: (e) => e.actor_name },
         { header: 'Acción', value: (e) => this.labels[e.action] },

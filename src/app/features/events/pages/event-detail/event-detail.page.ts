@@ -15,6 +15,8 @@ import { buildIcs } from '../../../../core/utils/calendar';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { rememberReturnUrl } from '../../../../core/utils/return-url';
 import { initialsOf } from '../../../../core/utils/text';
+import { deliverFile } from '../../../../core/utils/files';
+import { publicUrl } from '../../../../core/utils/public-url';
 
 /**
  * Detalle de una jornada (RF-27) con inscripción y pase de lista por QR (RF-28).
@@ -259,7 +261,7 @@ export class EventDetailPage implements OnInit {
     this.changeDetector.markForCheck();
     try {
       const code = await this.eventsService.checkinCode(event.id, regenerate);
-      this.qrUrl = new URL(`/jornadas/${event.id}?asistencia=${encodeURIComponent(code)}`, window.location.origin).toString();
+      this.qrUrl = publicUrl(`/jornadas/${event.id}?asistencia=${encodeURIComponent(code)}`);
       this.qrImage = await toDataURL(this.qrUrl, {
         errorCorrectionLevel: 'M',
         margin: 1,
@@ -324,8 +326,8 @@ export class EventDetailPage implements OnInit {
     }
   }
 
-  /** Descarga un .ics para agregar la jornada al calendario. */
-  addToCalendar(): void {
+  /** Entrega un .ics para agregar la jornada al calendario (en la app nativa se abre "Compartir"). */
+  async addToCalendar(): Promise<void> {
     const event = this.event;
     if (!event) return;
     const ics = buildIcs({
@@ -335,12 +337,11 @@ export class EventDetailPage implements OnInit {
       location: this.place,
       start: event.starts_at,
       end: event.ends_at,
-      url: new URL(`/jornadas/${event.id}`, window.location.origin).toString(),
+      url: publicUrl(`/jornadas/${event.id}`),
     });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
-    link.download = 'jornada-conectard.ics';
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    await deliverFile('jornada-conectard.ics', new Blob([ics], { type: 'text/calendar;charset=utf-8' })).catch((error: unknown) => {
+      this.actionError = friendlyDataError(error);
+      this.changeDetector.markForCheck();
+    });
   }
 }

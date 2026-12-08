@@ -7,6 +7,7 @@ import { AdminService } from '../../../../core/services/admin.service';
 import { AuthService } from '../../../../core/services/auth.service';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { timeAgo } from '../../../../core/utils/geo';
+import { copyText } from '../../../../core/utils/clipboard';
 
 /**
  * Sensores urbanos (RF-58): registrar sensores de una institución, ver sus últimas mediciones y
@@ -118,7 +119,7 @@ export class AdminSensorsPage implements OnInit {
   async copyToken(): Promise<void> {
     if (!this.created) return;
     try {
-      await navigator.clipboard.writeText(this.created.token);
+      await copyText(this.created.token);
       this.copied = true;
     } catch {
       this.copied = false;

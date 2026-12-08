@@ -3,7 +3,7 @@ import { Router } from '@angular/router';
 import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
-import { parseNativeAuthUrl } from '../utils/native-auth';
+import { parseNativeAuthUrl, takeNativeAuthNext } from '../utils/native-auth';
 import { AuthService } from './auth.service';
 
 /**
@@ -22,6 +22,18 @@ export class NativeAuthService {
     if (this.started || !Capacitor.isNativePlatform()) return;
     this.started = true;
     void App.addListener('appUrlOpen', ({ url }) => this.zone.run(() => void this.handle(url)));
+    // Si Android cerró la app mientras la persona estaba en el navegador (pasa en teléfonos con poca
+    // memoria), el enlace de regreso la abre desde cero: ahí llega como dirección de arranque.
+    // Botón "atrás" de Android: vuelve a la pantalla anterior; en la pantalla principal sale de la app
+    // (sin esto se quedaba en la página de inicio pública o volvía al acceso con la sesión abierta).
+    void App.addListener('backButton', ({ canGoBack }) => this.zone.run(() => {
+      const path = location.pathname;
+      if (!canGoBack || ['/inicio', '/landing', '/'].includes(path)) void App.exitApp();
+      else history.back();
+    }));
+    void App.getLaunchUrl().then((launch) => {
+      if (launch?.url) this.zone.run(() => void this.handle(launch.url));
+    }).catch(() => undefined);
   }
 
   async handle(url: string): Promise<void> {
@@ -34,8 +46,8 @@ export class NativeAuthService {
     }
     try {
       await this.auth.completeNativeOAuth(result.code);
-      // authGuard de /inicio se encarga de pedir el código del dispositivo si es la primera vez.
-      await this.router.navigateByUrl('/inicio', { replaceUrl: true });
+      // Inicio, o la pantalla para crear la contraseña nueva si venía del correo de recuperación.
+      await this.router.navigateByUrl(takeNativeAuthNext(), { replaceUrl: true });
     } catch {
       await this.router.navigate(['/auth/login'], { queryParams: { auth_callback: 'failed' } });
     }

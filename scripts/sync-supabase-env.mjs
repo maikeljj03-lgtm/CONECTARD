@@ -39,6 +39,8 @@ const signupOtpEnabled = (
   process.env.NEXT_PUBLIC_SUPABASE_SIGNUP_OTP
   ?? values.NEXT_PUBLIC_SUPABASE_SIGNUP_OTP
 )?.trim().toLowerCase() === 'true';
+// Dirección pública de la web (para el QR de asistencia, los enlaces de compartir y las constancias).
+const appUrl = (process.env.NEXT_PUBLIC_APP_URL ?? values.NEXT_PUBLIC_APP_URL ?? '').trim();
 if (!supabaseUrl || !supabasePublishableKey) {
   throw new Error('Configura SUPABASE_URL y SUPABASE_PUBLISHABLE_KEY (o sus variantes NEXT_PUBLIC_) en .env o en el entorno.');
 }
@@ -59,5 +61,5 @@ if (/REPLACE_WITH_YOUR_KEY|YOUR_SUPABASE_KEY|PUBLISHABLE_KEY_HERE/i.test(supabas
   throw new Error('NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY todavía contiene un marcador de ejemplo.');
 }
 
-await writeFile(outputPath, `${JSON.stringify({ supabaseUrl, supabasePublishableKey, signupOtpEnabled }, null, 2)}\n`, 'utf8');
+await writeFile(outputPath, `${JSON.stringify({ supabaseUrl, supabasePublishableKey, signupOtpEnabled, appUrl }, null, 2)}\n`, 'utf8');
 console.log('Configuración pública de Supabase preparada para Ionic.');

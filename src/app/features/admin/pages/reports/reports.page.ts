@@ -315,7 +315,7 @@ export class AdminReportsPage implements OnInit {
         { header: 'Creado', value: (r) => new Date(r.created_at).toLocaleString(dateLocale()) },
         { header: 'Último cambio de estado', value: (r) => new Date(r.status_updated_at).toLocaleString(dateLocale()) },
       ]);
-      downloadCsv(csvFilename('reportes'), csv);
+      await downloadCsv(csvFilename('reportes'), csv);
     } catch (error) {
       this.error = friendlyDataError(error);
     } finally {

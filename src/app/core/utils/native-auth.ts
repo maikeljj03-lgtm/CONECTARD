@@ -29,3 +29,27 @@ export function parseNativeAuthUrl(url: string): NativeAuthReturn {
   if (code && /^[A-Za-z0-9._~-]{8,200}$/.test(code)) return { kind: 'code', code };
   return { kind: 'error', reason: 'missing_code' };
 }
+
+// A dónde ir después de volver a la app (correo de confirmación, recuperar contraseña o Google).
+const NEXT_KEY = 'conectard.native-auth-next';
+const ALLOWED_NEXT = ['/inicio', '/auth/reset-password'];
+
+export function setNativeAuthNext(path: string): void {
+  try {
+    localStorage.setItem(NEXT_KEY, path);
+  } catch {
+    // Sin almacenamiento: al volver se va al inicio.
+  }
+}
+
+/** Lee y borra el destino guardado; solo rutas conocidas. */
+export function takeNativeAuthNext(): string {
+  let value: string | null = null;
+  try {
+    value = localStorage.getItem(NEXT_KEY);
+    localStorage.removeItem(NEXT_KEY);
+  } catch {
+    value = null;
+  }
+  return value && ALLOWED_NEXT.includes(value) ? value : '/inicio';
+}

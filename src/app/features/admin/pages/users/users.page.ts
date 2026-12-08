@@ -139,7 +139,7 @@ export class AdminUsersPage implements OnInit {
         { header: 'Registro', value: (r) => new Date(r.created_at).toLocaleString(dateLocale()) },
         { header: 'Último acceso', value: (r) => (r.last_sign_in_at ? new Date(r.last_sign_in_at).toLocaleString(dateLocale()) : '') },
       ]);
-      downloadCsv(csvFilename('usuarios'), csv);
+      await downloadCsv(csvFilename('usuarios'), csv);
     } catch (error) {
       this.error = friendlyDataError(error);
     } finally {

@@ -1,4 +1,8 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, HostListener, Input, inject } from '@angular/core';
+import { publicUrl } from '../../../core/utils/public-url';
+import { Capacitor } from '@capacitor/core';
+import { Share } from '@capacitor/share';
+import { copyText } from '../../../core/utils/clipboard';
 
 export interface ShareTarget {
   id: 'whatsapp' | 'facebook' | 'x' | 'telegram' | 'email';
@@ -47,7 +51,7 @@ export class ShareButtonComponent {
   copied = false;
 
   get url(): string {
-    return new URL(this.path, window.location.origin).toString();
+    return publicUrl(this.path);
   }
 
   get message(): string {
@@ -59,6 +63,15 @@ export class ShareButtonComponent {
   }
 
   async share(): Promise<void> {
+    // App nativa: el menú "Compartir" de Android / iPhone (el navegador interno no tiene navigator.share).
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await Share.share({ title: this.title, text: this.message, url: this.url, dialogTitle: this.title });
+        return;
+      } catch (error) {
+        if (/cancel/i.test(String((error as { message?: string })?.message ?? error))) return;
+      }
+    }
     // Menú nativo del sistema cuando existe (teléfonos y algunos navegadores).
     const nav = navigator as Navigator & { share?: (data: ShareData) => Promise<void>; canShare?: (data: ShareData) => boolean };
     const data: ShareData = { title: this.title, text: this.message, url: this.url };
@@ -78,7 +91,7 @@ export class ShareButtonComponent {
 
   async copy(): Promise<void> {
     try {
-      await navigator.clipboard.writeText(this.url);
+      await copyText(this.url);
     } catch {
       // Navegadores sin portapapeles: se selecciona el campo para copiar a mano.
       (this.host.nativeElement.querySelector('input') as HTMLInputElement | null)?.select();

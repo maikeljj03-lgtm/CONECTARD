@@ -3,6 +3,7 @@ import { REPORT_CATEGORIES, REPORT_STATUS_LABELS } from '../../../../core/consta
 import { AuthService } from '../../../../core/services/auth.service';
 import { PlatformService, type PublicStats } from '../../../../core/services/platform.service';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
+import { copyText } from '../../../../core/utils/clipboard';
 
 interface Endpoint {
   method: 'GET';
@@ -73,7 +74,7 @@ export class OpenDataPage implements OnInit {
 
   async copy(text: string): Promise<void> {
     try {
-      await navigator.clipboard.writeText(text);
+      await copyText(text);
       this.copied = text;
       setTimeout(() => {
         this.copied = '';

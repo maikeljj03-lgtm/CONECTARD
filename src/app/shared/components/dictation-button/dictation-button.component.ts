@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, Input, NgZone, OnDestroy, inject } from '@angular/core';
 import type { AbstractControl } from '@angular/forms';
 import { currentLanguage, t } from '../../../core/i18n/i18n';
+import { Capacitor } from '@capacitor/core';
 
 /** Mínimo de la Web Speech API que usamos (no viene en los tipos de TypeScript). */
 interface SpeechRecognitionLike {
@@ -56,7 +57,9 @@ export class DictationButtonComponent implements OnDestroy {
   @Input() maxLength = 2000;
   @Input() disabled = false;
 
-  readonly supported = !!this.constructorRef();
+  // En la app nativa el reconocimiento de voz existe pero nunca empieza a escuchar (el navegador
+  // interno de Android no trae el servicio), así que el botón se oculta para no confundir.
+  readonly supported = !Capacitor.isNativePlatform() && !!this.constructorRef();
   readonly startLabel = t('voice.start');
   readonly stopLabel = t('voice.stop');
   listening = false;

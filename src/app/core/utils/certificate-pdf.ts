@@ -1,5 +1,6 @@
 import type { Certificate } from '../services/platform.service';
 import { dateLocale } from '../i18n/i18n';
+import { deliverFile } from './files';
 
 /** Texto de un período de actividad: "del 3 de marzo al 20 de mayo de 2027". */
 export function activityPeriod(first: string | null, last: string | null): string {
@@ -103,5 +104,5 @@ export async function downloadCertificatePdf(certificate: Certificate, verifyUrl
   doc.setFontSize(8.5);
   doc.text('Las horas se calculan con la duración de cada jornada a la que asistió (máximo 12 horas por jornada).', center, 188, { align: 'center' });
 
-  doc.save(`constancia-voluntariado-${certificate.code}.pdf`);
+  await deliverFile(`constancia-voluntariado-${certificate.code}.pdf`, doc.output('blob'));
 }

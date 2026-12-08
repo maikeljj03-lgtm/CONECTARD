@@ -11,6 +11,7 @@ import { SecurityService, type MfaStatus, type TotpEnrollment } from '../../../.
 import { downloadCertificatePdf } from '../../../../core/utils/certificate-pdf';
 import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { locationErrorMessage, quickPosition } from '../../../../core/utils/geo';
+import { publicUrl } from '../../../../core/utils/public-url';
 
 interface AlertDraft {
   id: string | null;
@@ -375,7 +376,7 @@ export class SettingsPage implements OnInit, OnDestroy {
     this.changeDetector.markForCheck();
     try {
       const certificate = await this.platform.issueCertificate();
-      await downloadCertificatePdf(certificate, `${location.origin}/verificar/${certificate.code}`);
+      await downloadCertificatePdf(certificate, publicUrl(`/verificar/${certificate.code}`));
       this.certFeedback = t('cert.done', { code: certificate.code });
     } catch (error) {
       this.certError = friendlyDataError(error);
