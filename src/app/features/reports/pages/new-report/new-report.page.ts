@@ -106,13 +106,23 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
     this.formSubscription = this.form.valueChanges.pipe(debounceTime(700)).subscribe(() => void this.checkSimilar());
     this.draftSubscription = this.form.valueChanges.pipe(debounceTime(900)).subscribe(() => void this.saveDraft());
     this.draftOwnerId = (await this.auth.getCurrentUser())?.id ?? null;
-    const draft = this.draftOwnerId ? await this.reportDrafts.load(this.draftOwnerId).catch(() => null) : null;
+    const saved = this.draftOwnerId ? await this.reportDrafts.load(this.draftOwnerId).catch(() => null) : null;
+    // Si la persona ya empezó a escribir mientras se cargaba (teléfonos lentos), se respeta lo que escribió.
+    const draft = saved && !this.form.dirty ? saved : null;
     if (draft) this.restoreDraft(draft);
+    else if (saved) void this.saveDraft();
     try {
       const profile = await this.profiles.getMyProfile();
       this.authorName = profile.full_name || 'Tu nombre';
       // Rellena la zona con la del perfil para ahorrar pasos.
-      if (!draft) this.form.patchValue({ province: profile.province ?? '', municipality: profile.municipality ?? '', sector: profile.sector ?? '' });
+      if (!draft) {
+        const zone = this.form.getRawValue();
+        this.form.patchValue({
+          province: zone.province || (profile.province ?? ''),
+          municipality: zone.municipality || (profile.municipality ?? ''),
+          sector: zone.sector || (profile.sector ?? ''),
+        });
+      }
     } catch {
       this.authorName = 'Tu nombre';
     }

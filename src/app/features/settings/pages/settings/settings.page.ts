@@ -309,7 +309,7 @@ export class SettingsPage implements OnInit, OnDestroy {
       this.mfaCode = '';
       this.mfaFeedback = t('mfa.enabled');
       await this.loadMfa();
-    });
+    }, true);
   }
 
   cancelMfa(): void {
@@ -332,7 +332,7 @@ export class SettingsPage implements OnInit, OnDestroy {
         this.mfaCode = '';
         this.mfaFeedback = t('mfa.disabled');
         await this.loadMfa();
-      });
+      }, true);
       return;
     }
     await this.runMfa(async () => {
@@ -351,7 +351,8 @@ export class SettingsPage implements OnInit, OnDestroy {
     this.changeDetector.markForCheck();
   }
 
-  private async runMfa(action: () => Promise<void>): Promise<void> {
+  /** verifying: la acción revisa un código de 6 dígitos (solo entonces un error significa "código incorrecto"). */
+  private async runMfa(action: () => Promise<void>, verifying = false): Promise<void> {
     this.mfaBusy = true;
     this.mfaError = '';
     this.mfaFeedback = '';
@@ -360,7 +361,7 @@ export class SettingsPage implements OnInit, OnDestroy {
       await action();
     } catch (error) {
       const message = (error as { message?: string })?.message ?? '';
-      this.mfaError = /invalid|expired|code/i.test(message) && !/6 dígitos/.test(message) ? t('mfa.badCode') : friendlyDataError(error);
+      this.mfaError = verifying && /invalid|expired|code/i.test(message) && !/6 dígitos/.test(message) ? t('mfa.badCode') : friendlyDataError(error);
     } finally {
       this.mfaBusy = false;
       this.changeDetector.markForCheck();

@@ -1,3 +1,4 @@
+import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { t } from '../../../../core/i18n/i18n';
@@ -50,7 +51,7 @@ export class TwoFactorPage implements OnInit {
       await this.continue();
     } catch (error) {
       const message = (error as { message?: string })?.message ?? '';
-      this.error = message.includes('6 dígitos') ? message : t('mfa.badCode');
+      this.error = message.includes('6 dígitos') ? message : /invalid|expired|code/i.test(message) ? t('mfa.badCode') : friendlyDataError(error);
       this.code = '';
     } finally {
       this.busy = false;
