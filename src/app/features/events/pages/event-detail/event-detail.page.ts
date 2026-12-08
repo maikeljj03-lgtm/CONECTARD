@@ -1,5 +1,5 @@
 import { dateLocale } from '../../../../core/i18n/i18n';
-import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, HostListener, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { toDataURL } from 'qrcode';
 import { ROLE_LABELS } from '../../../../core/constants/catalogs';
@@ -29,7 +29,7 @@ import { publicUrl } from '../../../../core/utils/public-url';
   styleUrls: ['./event-detail.page.scss'],
   standalone: false,
 })
-export class EventDetailPage implements OnInit {
+export class EventDetailPage implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
   private readonly eventsService = inject(EventsService);
@@ -56,6 +56,13 @@ export class EventDetailPage implements OnInit {
   // Pase de lista (RF-28)
   checkInState: 'idle' | 'working' | 'done' | 'failed' | 'login' = 'idle';
   checkInMessage = '';
+  /** Lector de QR dentro de la app (la cámara del teléfono no abre la app instalada). */
+  readonly canScan = typeof window !== 'undefined' && 'BarcodeDetector' in window && !!navigator.mediaDevices?.getUserMedia;
+  scanning = false;
+  scanError = '';
+  private scanStream?: MediaStream;
+  private scanTimer?: ReturnType<typeof setTimeout>;
+  @ViewChild('scanVideo') scanVideo?: ElementRef<HTMLVideoElement>;
   qrUrl = '';
   qrImage = '';
   qrLoading = false;
@@ -240,6 +247,63 @@ export class EventDetailPage implements OnInit {
     }
   }
 
+  /** Abre la cámara y lee el QR de quien organiza; solo se usa el código, no la dirección del enlace. */
+  async startScan(): Promise<void> {
+    const event = this.event;
+    if (!event || !this.canScan) return;
+    this.scanError = '';
+    this.scanning = true;
+    this.changeDetector.detectChanges();
+    try {
+      this.scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+      const video = this.scanVideo?.nativeElement;
+      if (!video || !this.scanning) return this.stopScan();
+      video.srcObject = this.scanStream;
+      await video.play();
+      const detector = new (window as unknown as { BarcodeDetector: new (o: { formats: string[] }) => { detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]> } }).BarcodeDetector({ formats: ['qr_code'] });
+      const tick = async (): Promise<void> => {
+        if (!this.scanning) return;
+        const found = await detector.detect(video).catch(() => []);
+        for (const { rawValue } of found) {
+          const code = attendanceCode(rawValue, event.id);
+          if (code === 'other') {
+            this.scanError = 'Ese código QR es de otra jornada.';
+            this.changeDetector.markForCheck();
+          } else if (code) {
+            this.stopScan();
+            await this.checkIn(code);
+            return;
+          }
+        }
+        this.scanTimer = setTimeout(() => void tick(), 250);
+      };
+      void tick();
+    } catch (error) {
+      this.stopScan();
+      this.checkInState = 'failed';
+      this.checkInMessage = error instanceof DOMException && error.name === 'NotAllowedError'
+        ? 'Permite el uso de la cámara para escanear el código QR.'
+        : 'No se pudo abrir la cámara. Inténtalo de nuevo.';
+      this.changeDetector.markForCheck();
+    }
+  }
+
+  stopScan(): void {
+    this.scanning = false;
+    if (this.scanTimer) clearTimeout(this.scanTimer);
+    this.scanStream?.getTracks().forEach((track) => track.stop());
+    this.scanStream = undefined;
+    this.changeDetector.markForCheck();
+  }
+
+  ngOnDestroy(): void {
+    this.stopScan();
+  }
+
+  ionViewWillLeave(): void {
+    if (this.scanning) this.stopScan();
+  }
+
   goToLogin(): void {
     rememberReturnUrl(this.router.url);
     void this.router.navigateByUrl('/auth/login');
@@ -344,4 +408,18 @@ export class EventDetailPage implements OnInit {
       this.changeDetector.markForCheck();
     });
   }
+}
+
+/** Saca el código de asistencia de lo que dice el QR. 'other' si es de otra jornada; null si no es un QR de ConectaRD. */
+export function attendanceCode(raw: string, eventId: string): string | 'other' | null {
+  let url: URL;
+  try {
+    url = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  const code = url.searchParams.get('asistencia');
+  const match = url.pathname.match(/\/jornadas\/([^/?#]+)/);
+  if (!code || !match) return null;
+  return decodeURIComponent(match[1]) === eventId ? code : 'other';
 }

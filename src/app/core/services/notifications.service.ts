@@ -3,6 +3,7 @@ import { Router } from '@angular/router';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { BehaviorSubject } from 'rxjs';
 import type { AppNotification } from '../models/engagement.model';
+import { ConectaAvisos, nativeNoticesAvailable } from '../native/avisos';
 import { AuthService } from './auth.service';
 import { PushService, type PushSetupResult } from './push.service';
 import { RolesService } from './roles.service';
@@ -67,6 +68,7 @@ export class NotificationsService {
       if (count.error) throw count.error;
       this.items$.next((list.data ?? []) as AppNotification[]);
       this.unread$.next(count.count ?? 0);
+      this.rememberSeen(this.items$.value[0]);
     } finally {
       this.loading$.next(false);
     }
@@ -103,6 +105,61 @@ export class NotificationsService {
   async open(item: AppNotification): Promise<void> {
     await this.markRead(item).catch(() => undefined);
     if (item.link && item.link.startsWith('/') && !item.link.startsWith('//')) await this.router.navigateByUrl(item.link);
+  }
+
+  // ---------- Avisos con la app cerrada en Android (RF-34, sin Firebase) ----------
+
+  get nativeSupported(): boolean {
+    return nativeNoticesAvailable();
+  }
+
+  /** Estado en este teléfono: activos y si Android deja mostrarlos. */
+  async nativeStatus(): Promise<{ enabled: boolean; permission: 'granted' | 'denied' | 'prompt' }> {
+    if (!this.nativeSupported) return { enabled: false, permission: 'denied' };
+    return ConectaAvisos.status().catch(() => ({ enabled: false, permission: 'denied' as const }));
+  }
+
+  /** Pide permiso (Android 13+) y programa la revisión. Devuelve si quedaron activos. */
+  async enableNative(): Promise<boolean> {
+    if (!this.nativeSupported) return false;
+    const { result } = await ConectaAvisos.enable();
+    if (result !== 'ok') return false;
+    this.rememberSeen(this.items$.value[0]);
+    return true;
+  }
+
+  async disableNative(): Promise<void> {
+    if (this.nativeSupported) await ConectaAvisos.disable().catch(() => undefined);
+  }
+
+  /** Muestra un aviso de ejemplo en el teléfono. Devuelve el error o null. */
+  async testNative(): Promise<string | null> {
+    try {
+      await ConectaAvisos.test();
+      return null;
+    } catch (error) {
+      return (error as { message?: string })?.message || 'No se pudo mostrar el aviso de prueba.';
+    }
+  }
+
+  /** Se tocó un aviso del teléfono: se marca como leído y se abre su pantalla. */
+  async openFromNotice(id: string, link: string): Promise<void> {
+    const safe = link && link.startsWith('/') && !link.startsWith('//') ? link : '/notificaciones';
+    await this.zone.run(() => this.router.navigateByUrl(safe));
+    // Marcarla como leída no debe impedir abrirla (por ejemplo, sin conexión).
+    if (/^\d+$|^[0-9a-f-]{36}$/i.test(id)) {
+      try {
+        const client = await this.auth.supabase();
+        await client.from('notifications').update({ read_at: new Date().toISOString() }).eq('id', id).is('read_at', null);
+        await this.refresh();
+      } catch {
+        // Se quedará sin leer; la persona la puede marcar desde la campanita.
+      }
+    }
+  }
+
+  private rememberSeen(item: AppNotification | undefined): void {
+    if (item && this.nativeSupported) void ConectaAvisos.setLastSeen({ at: item.created_at }).catch(() => undefined);
   }
 
   // ---------- Avisos del navegador (RF-34) ----------
@@ -184,6 +241,8 @@ export class NotificationsService {
 
   private onNew(item: AppNotification): void {
     if (this.items$.value.some((n) => n.id === item.id)) return;
+    // Con la app abierta ya se ve en la campanita: el revisor de Android no la repite.
+    if (document.visibilityState === 'visible') this.rememberSeen(item);
     this.items$.next([item, ...this.items$.value].slice(0, PAGE_SIZE));
     this.unread$.next(this.unread$.value + 1);
     // Cambió el rol o se revisó una verificación: se vuelve a leer el rol para que menús y permisos se actualicen.

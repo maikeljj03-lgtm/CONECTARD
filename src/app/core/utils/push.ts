@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 // Utilidades de Web Push (RF-34) sin dependencias de Angular: las usan PushService y AuthService (al cerrar sesión).
@@ -30,6 +31,8 @@ export function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
 /** Registro del service worker de la app (la versión publicada lo trae; en desarrollo no hay). */
 export async function appServiceWorker(): Promise<ServiceWorkerRegistration | null> {
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return null;
+  // En la app instalada (Android) no hay Web Push y el service worker guardaría una versión vieja de la app.
+  if (Capacitor.isNativePlatform()) return null;
   try {
     const existing = await navigator.serviceWorker.getRegistration();
     if (existing) return existing;
@@ -50,4 +53,11 @@ export async function forgetPushDevice(client: SupabaseClient): Promise<void> {
   if (!subscription) return;
   await within(client.functions.invoke('send-push', { body: { action: 'unsubscribe', endpoint: subscription.endpoint } }), 4000).catch(() => undefined);
   await subscription.unsubscribe().catch(() => false);
+}
+
+/** En la app instalada quita cualquier service worker registrado antes (evita que se quede con una versión vieja). */
+export async function removeNativeServiceWorkers(): Promise<void> {
+  if (!Capacitor.isNativePlatform() || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+  const registrations = await navigator.serviceWorker.getRegistrations().catch(() => []);
+  await Promise.all(registrations.map((registration) => registration.unregister().catch(() => false)));
 }

@@ -218,7 +218,7 @@ export const MESSAGES = {
     'Telechaje yon PDF ak èdtan ou nan jounen yo (konfime ak kòd QR la) ak rapò ou te patisipe ladan yo. Li gen yon kòd pou lekòl oswa konpayi an verifye l.',
   ],
   'cert.button': ['Generar constancia (PDF)', 'Generate certificate (PDF)', 'Fè sètifika a (PDF)'],
-  'cert.done': ['Constancia {code} descargada.', 'Certificate {code} downloaded.', 'Sètifika {code} telechaje.'],
+  'cert.done': ['Constancia {code} lista.', 'Certificate {code} ready.', 'Sètifika {code} pare.'],
   'cert.verifyTitle': ['Verificar una constancia', 'Verify a certificate', 'Verifye yon sètifika'],
   'cert.verifyHint': ['Escribe el código que aparece en la constancia (por ejemplo, CRD-1A2B3-C4D5E).', 'Enter the code shown on the certificate (for example, CRD-1A2B3-C4D5E).', 'Antre kòd ki sou sètifika a (pa egzanp, CRD-1A2B3-C4D5E).'],
   'cert.verifyButton': ['Verificar', 'Verify', 'Verifye'],

@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { Capacitor } from '@capacitor/core';
 import { functionErrorInfo } from '../utils/function-errors';
 import { appServiceWorker, base64UrlToBytes, forgetPushDevice, sameServerKey, within } from '../utils/push';
 import { AuthService } from './auth.service';
@@ -15,7 +16,7 @@ export class PushService {
   private publicKey: string | null = null;
 
   get supported(): boolean {
-    return typeof window !== 'undefined' && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+    return typeof window !== 'undefined' && !Capacitor.isNativePlatform() && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
   }
 
   /** ¿Este dispositivo está suscrito? */

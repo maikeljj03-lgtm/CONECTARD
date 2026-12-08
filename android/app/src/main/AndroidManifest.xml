@@ -55,6 +55,8 @@
     <!-- Videos con sonido y dictado por voz -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Avisos con la app cerrada (Android 13 o más nuevo pide permiso) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <!-- Ninguno es obligatorio para instalar la app (por ejemplo, tabletas sin GPS o sin cámara trasera). -->
     <uses-feature android:name="android.hardware.camera" android:required="false" />

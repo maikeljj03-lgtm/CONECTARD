@@ -51,10 +51,15 @@ export class NotificationsPage implements OnInit, OnDestroy {
   pushNote = '';
   testing = false;
   testResult: { ok: boolean; text: string } | null = null;
+  /** Avisos con la app cerrada en Android (sin Firebase). */
+  nativeEnabled = false;
+  nativePermission: 'granted' | 'denied' | 'prompt' = 'prompt';
+  nativeBusy = false;
 
   async ngOnInit(): Promise<void> {
     this.browserEnabled = this.notifications.browserEnabled;
     this.pushActive = this.notifications.pushActive;
+    if (this.notifications.nativeSupported) void this.loadNativeStatus();
     this.subscriptions.add(this.notifications.items$.subscribe((items) => {
       this.items = items;
       this.changeDetector.markForCheck();
@@ -114,6 +119,48 @@ export class NotificationsPage implements OnInit, OnDestroy {
       if (!this.browserEnabled) this.error = 'El navegador no dio permiso para mostrar avisos. Puedes activarlo en la configuración del sitio (ícono del candado).';
       else this.pushNote = pushNoteFor(this.notifications.lastPushResult);
     }
+    this.changeDetector.markForCheck();
+  }
+
+  /** Al volver de los ajustes del teléfono se actualiza el estado del permiso. */
+  ionViewWillEnter(): void {
+    if (this.notifications.nativeSupported) void this.loadNativeStatus();
+  }
+
+  private async loadNativeStatus(): Promise<void> {
+    const status = await this.notifications.nativeStatus();
+    this.nativeEnabled = status.enabled;
+    this.nativePermission = status.permission;
+    this.changeDetector.markForCheck();
+  }
+
+  async toggleNative(): Promise<void> {
+    if (this.nativeBusy) return;
+    this.nativeBusy = true;
+    this.testResult = null;
+    this.error = '';
+    this.changeDetector.markForCheck();
+    try {
+      if (this.nativeEnabled) {
+        await this.notifications.disableNative();
+      } else if (!(await this.notifications.enableNative())) {
+        this.error = 'El teléfono no dio permiso para mostrar avisos. Actívalo en Ajustes del teléfono > Apps > ConectaRD > Notificaciones.';
+      }
+    } catch {
+      this.error = 'No se pudieron cambiar los avisos. Inténtalo de nuevo.';
+    }
+    await this.loadNativeStatus();
+    this.nativeBusy = false;
+    this.changeDetector.markForCheck();
+  }
+
+  async sendNativeTest(): Promise<void> {
+    if (this.testing) return;
+    this.testing = true;
+    this.changeDetector.markForCheck();
+    const problem = await this.notifications.testNative();
+    this.testResult = problem ? { ok: false, text: problem } : { ok: true, text: 'Listo. Revisa la barra de notificaciones del teléfono.' };
+    this.testing = false;
     this.changeDetector.markForCheck();
   }
 

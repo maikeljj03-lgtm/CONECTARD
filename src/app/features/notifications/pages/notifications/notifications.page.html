@@ -11,7 +11,33 @@
     </header>
 
     <!-- Avisos del navegador (RF-34) -->
-    @if (nativeApp) {
+    @if (nativeApp && notifications.nativeSupported) {
+      <div class="card browser-card">
+        <span class="browser-card__icon"><app-icon name="bell"></app-icon></span>
+        <div class="browser-card__text">
+          <strong>Avisos en este teléfono</strong>
+          <small>
+            @if (nativeEnabled && nativePermission !== 'granted') { El teléfono tiene bloqueados los avisos de ConectaRD. Actívalos en Ajustes del teléfono &gt; Apps &gt; ConectaRD &gt; Notificaciones. }
+            @else if (nativeEnabled) { Activos: te avisamos aunque ConectaRD esté cerrada. Pueden tardar unos minutos en llegar. }
+            @else { Recibe un aviso en el teléfono cuando cambie el estado de tus reportes, aunque ConectaRD esté cerrada. }
+          </small>
+        </div>
+        <label class="switch" [attr.title]="nativeEnabled ? 'Desactivar' : 'Activar'">
+          <input type="checkbox" [checked]="nativeEnabled" (change)="toggleNative()" [disabled]="nativeBusy" aria-label="Avisos en este teléfono" />
+          <span></span>
+        </label>
+        @if (nativeEnabled && nativePermission === 'granted') {
+          <div class="browser-card__test">
+            <button type="button" class="btn btn--ghost btn--sm" (click)="sendNativeTest()" [disabled]="testing">
+              <app-icon name="bell"></app-icon> Mostrar un aviso de prueba
+            </button>
+            @if (testResult) {
+              <small [class.is-error]="!testResult.ok" [attr.role]="testResult.ok ? 'status' : 'alert'">{{ testResult.text }}</small>
+            }
+          </div>
+        }
+      </div>
+    } @else if (nativeApp) {
       <div class="card browser-card">
         <span class="browser-card__icon"><app-icon name="bell"></app-icon></span>
         <div class="browser-card__text">

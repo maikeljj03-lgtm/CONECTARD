@@ -1,11 +1,15 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, OnDestroy, inject } from '@angular/core';
 import { Capacitor } from '@capacitor/core';
 import { Keyboard } from '@capacitor/keyboard';
-import { Subscription } from 'rxjs';
+import { NavigationEnd, Router } from '@angular/router';
+import { Subscription, filter, take } from 'rxjs';
+import { ConectaAvisos, nativeNoticesAvailable } from './core/native/avisos';
+import { NotificationsService } from './core/services/notifications.service';
 import { applyDocumentLanguage } from './core/i18n/i18n';
 import { PreferencesService } from './core/services/preferences.service';
 import { PwaService } from './core/services/pwa.service';
 import { NativeAuthService } from './core/services/native-auth.service';
+import { removeNativeServiceWorkers } from './core/utils/push';
 
 @Component({
   selector: 'app-root',
@@ -21,6 +25,8 @@ export class AppComponent implements OnDestroy {
   // App nativa: escucha el regreso del inicio de sesión con Google (com.conectard.app://auth/callback).
   private readonly nativeAuth = inject(NativeAuthService);
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly router = inject(Router);
+  private readonly notifications = inject(NotificationsService);
   private readonly subscription: Subscription;
   online = true;
   /** En la app nativa no hay caché sin conexión (el service worker solo funciona en la web). */
@@ -32,11 +38,21 @@ export class AppComponent implements OnDestroy {
     // App nativa: con el teclado abierto, la barra inferior y el botón del asistente suben con él
     // y tapan el campo donde se escribe (por ejemplo, un comentario). Se ocultan mientras tanto.
     if (this.native) {
+      void removeNativeServiceWorkers();
       void Keyboard.addListener('keyboardWillShow', () => document.body.classList.add('keyboard-open'));
       void Keyboard.addListener('keyboardWillHide', () => document.body.classList.remove('keyboard-open'));
       // Android solo desplaza hasta el campo, no hasta su botón: en formularios cortos (comentar,
       // responder) el botón "Comentar" quedaba debajo del teclado. Se muestra el formulario entero.
       void Keyboard.addListener('keyboardDidShow', () => revealActiveForm());
+    }
+    // Se tocó un aviso del teléfono (con la app cerrada o en segundo plano): se abre su pantalla.
+    if (nativeNoticesAvailable()) {
+      const openPending = async () => {
+        const { link, id } = await ConectaAvisos.consumeOpen().catch(() => ({ link: undefined, id: undefined }));
+        if (id) await this.notifications.openFromNotice(id, link ?? '').catch(() => undefined);
+      };
+      this.router.events.pipe(filter((event) => event instanceof NavigationEnd), take(1)).subscribe(() => void openPending());
+      void ConectaAvisos.addListener('open', () => void openPending());
     }
     this.subscription = this.pwa.online$.subscribe((online) => {
       this.online = online;

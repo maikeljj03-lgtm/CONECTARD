@@ -89,7 +89,7 @@
                     <img class="qr-box__image" [src]="qrImage" alt="Código QR para confirmar asistencia a la jornada" />
                     <div class="qr-box__text">
                       <strong>Muestra este código en la jornada</strong>
-                      <p>Cada voluntario lo escanea con la cámara de su teléfono y su asistencia se confirma sola. Funciona desde 1 hora antes del inicio hasta 2 horas después del fin.</p>
+                      <p>Cada voluntario abre esta jornada en ConectaRD, toca «Escanear QR de asistencia» y su asistencia se confirma sola. Funciona desde 1 hora antes del inicio hasta 2 horas después del fin.</p>
                       <div class="qr-box__actions">
                         <button type="button" class="btn btn--primary btn--sm" (click)="qrFullscreen = true"><app-icon name="maximize"></app-icon> Pantalla completa</button>
                         <button type="button" class="btn btn--ghost btn--sm" (click)="showQr(true)" [disabled]="qrLoading"><app-icon name="refresh"></app-icon> Cambiar código</button>
@@ -166,7 +166,12 @@
             }
 
             @if (event.is_registered && checkInWindowOpen && !event.has_checked_in) {
-              <p class="side-hint"><app-icon name="qr"></app-icon> Al llegar, escanea el código QR que muestra quien organiza.</p>
+              @if (canScan) {
+                <button type="button" class="btn btn--primary btn--block" (click)="startScan()" [disabled]="scanning || checkInState === 'working'"><app-icon name="qr"></app-icon> Escanear QR de asistencia</button>
+                <p class="side-hint">Al llegar, escanea el código QR que muestra quien organiza.</p>
+              } @else {
+                <p class="side-hint"><app-icon name="qr"></app-icon> Al llegar, escanea el código QR que muestra quien organiza.</p>
+              }
             }
 
             <div class="side-actions">
@@ -197,9 +202,22 @@
         <p class="qr-full__kicker">Pase de lista</p>
         <h2>{{ event.title }}</h2>
         <img [src]="qrImage" alt="Código QR para confirmar asistencia" />
-        <p>Escanea con la cámara de tu teléfono para confirmar tu asistencia</p>
+        <p>Abre esta jornada en ConectaRD y toca «Escanear QR de asistencia»</p>
         <strong class="qr-full__count">{{ presentCount }} presentes</strong>
         <button type="button" class="btn btn--ghost" (click)="qrFullscreen = false; loadRoster()">Cerrar</button>
+      </div>
+    </div>
+  }
+
+  <!-- Lector del QR de asistencia dentro de la app -->
+  @if (scanning) {
+    <div class="qr-full" role="dialog" aria-modal="true" aria-label="Escanear código QR de asistencia">
+      <div class="qr-full__card">
+        <p class="qr-full__kicker">Pase de lista</p>
+        <h2>Apunta al código QR</h2>
+        <video #scanVideo class="scan-video" playsinline muted></video>
+        @if (scanError) { <p class="scan-error" role="alert">{{ scanError }}</p> } @else { <p>Se confirmará solo al leerlo.</p> }
+        <button type="button" class="btn btn--ghost" (click)="stopScan()">Cancelar</button>
       </div>
     </div>
   }

@@ -4,6 +4,7 @@ import type { SocialProvider } from '../constants/social-providers';
 import type { RequestedRole } from '../models/profile.model';
 import { PwaService } from './pwa.service';
 import { forgetPushDevice } from '../utils/push';
+import { ConectaAvisos, nativeNoticesAvailable, nativeSessionStorage, supabaseStorageKey } from '../native/avisos';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { NATIVE_AUTH_CALLBACK, setNativeAuthNext } from '../utils/native-auth';
@@ -130,6 +131,12 @@ export class AuthService {
     this.supabaseUrl = config.supabaseUrl;
     this.supabasePublishableKey = config.supabasePublishableKey;
 
+    // En Android la sesión se guarda del lado nativo: así los avisos con la app cerrada la pueden usar.
+    const nativeNotices = nativeNoticesAvailable();
+    const storageKey = supabaseStorageKey(config.supabaseUrl);
+    if (nativeNotices) {
+      void ConectaAvisos.configure({ url: config.supabaseUrl, key: config.supabasePublishableKey, storageKey }).catch(() => undefined);
+    }
     const client = createClient(config.supabaseUrl, config.supabasePublishableKey, {
       global: { fetch: this.fetchWithTimeout },
       auth: {
@@ -137,6 +144,8 @@ export class AuthService {
         autoRefreshToken: true,
         detectSessionInUrl: true,
         persistSession: true,
+        storageKey,
+        ...(nativeNotices ? { storage: nativeSessionStorage() } : {}),
       },
     });
     client.auth.onAuthStateChange((_event, session) => {

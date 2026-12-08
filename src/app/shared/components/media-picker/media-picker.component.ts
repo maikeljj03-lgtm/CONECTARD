@@ -179,6 +179,7 @@ export class MediaPickerComponent implements OnDestroy {
       const chunks = this.recordedChunks;
       this.recordedChunks = [];
       const isDiscarded = this.discardRecording;
+      const recordedSeconds = this.recordingSeconds;
       this.discardRecording = false;
       const rawType = recorder.mimeType.split(';')[0].toLowerCase();
       const type = rawType === 'video/mp4' || rawType === 'video/quicktime' ? rawType : 'video/webm';
@@ -186,7 +187,7 @@ export class MediaPickerComponent implements OnDestroy {
       this.stopCamera();
       if (!isDiscarded && blob.size) {
         const extension = type === 'video/mp4' ? 'mp4' : type === 'video/quicktime' ? 'mov' : 'webm';
-        void this.addFiles([new File([blob], `conectard-video-${Date.now()}.${extension}`, { type })]);
+        void this.addFiles([new File([blob], `conectard-video-${Date.now()}.${extension}`, { type })], false, recordedSeconds);
       }
     };
     recorder.start(250);
@@ -292,7 +293,7 @@ export class MediaPickerComponent implements OnDestroy {
     return 'No se pudo abrir la cámara. Revisa los permisos del navegador e inténtalo de nuevo.';
   }
 
-  private async addFiles(files: File[], capturedInApp = false): Promise<void> {
+  private async addFiles(files: File[], capturedInApp = false, recordedSeconds?: number): Promise<void> {
     this.notice = '';
     if (!files.length) return;
     const allowed = this.allowVideo ? files : files.filter((file) => !file.type.startsWith('video/'));
@@ -316,7 +317,7 @@ export class MediaPickerComponent implements OnDestroy {
     for (const [index, file] of accepted.entries()) {
       const item = added[index];
       try {
-        const processed = await processMediaFile(file, { capturedInApp });
+        const processed = await processMediaFile(file, { capturedInApp, recordedSeconds });
         item.processed = processed;
         item.previewUrl = URL.createObjectURL(processed.blob);
         item.status = 'ready';

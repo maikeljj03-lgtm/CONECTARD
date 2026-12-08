@@ -35,6 +35,8 @@ export interface ProcessedMedia {
 export interface ProcessOptions {
   /** La foto se tomó con la cámara dentro de la app (no trae EXIF, pero es una toma real). */
   capturedInApp?: boolean;
+  /** Segundos que duró la grabación dentro de la app (si el navegador no logra leer la duración del video). */
+  recordedSeconds?: number;
 }
 
 /** Tipo de archivo según su MIME, o null si no se admite. */
@@ -72,7 +74,7 @@ export function validateMediaFile(file: { name: string; type: string; size: numb
 export async function processMediaFile(file: File, options: ProcessOptions = {}): Promise<ProcessedMedia> {
   const problem = validateMediaFile(file);
   if (problem) throw new Error(problem);
-  return mediaKindOf(file) === 'video' ? processVideo(file) : compressImage(file, options);
+  return mediaKindOf(file) === 'video' ? processVideo(file, options.recordedSeconds) : compressImage(file, options);
 }
 
 /**
@@ -171,8 +173,9 @@ export async function analysisCopy(blob: Blob): Promise<{ data: string; mediaTyp
 }
 
 /** Videos cortos (RF-10/RF-11): se comprueban duración y tamaño; no se recomprimen en el teléfono. */
-export async function processVideo(file: File): Promise<ProcessedMedia> {
+export async function processVideo(file: File, recordedSeconds?: number): Promise<ProcessedMedia> {
   const metadata = await readVideoMetadata(file);
+  if (!metadata.duration && recordedSeconds) metadata.duration = recordedSeconds;
   if (metadata.duration > MEDIA_LIMITS.videoMaxSeconds + 0.5) {
     throw new Error(`“${file.name}” dura ${Math.round(metadata.duration)} s; el máximo es ${MEDIA_LIMITS.videoMaxSeconds} s.`);
   }
@@ -240,11 +243,27 @@ function readVideoMetadata(file: File): Promise<{ duration: number; width: numbe
     };
     video.preload = 'metadata';
     video.muted = true;
-    video.onloadedmetadata = () => finish(() => resolve({
-      duration: Number.isFinite(video.duration) ? video.duration : 0,
-      width: video.videoWidth,
-      height: video.videoHeight,
-    }));
+    const done = () => {
+      // Se leen antes de soltar el video: al quitarle la fuente se pierden los datos.
+      const result = {
+        duration: Number.isFinite(video.duration) ? video.duration : 0,
+        width: video.videoWidth,
+        height: video.videoHeight,
+      };
+      finish(() => resolve(result));
+    };
+    video.onloadedmetadata = () => {
+      if (Number.isFinite(video.duration)) return done();
+      // Los videos grabados con MediaRecorder (webm) no traen la duración: se calcula yendo al final.
+      const timeout = setTimeout(done, 10000);
+      video.ondurationchange = () => {
+        if (!Number.isFinite(video.duration)) return;
+        video.ondurationchange = null;
+        clearTimeout(timeout);
+        done();
+      };
+      video.currentTime = Number.MAX_SAFE_INTEGER;
+    };
     video.onerror = () => finish(() => reject(new Error(`“${file.name}” no se pudo leer. Prueba con un video MP4.`)));
     video.src = url;
   });
