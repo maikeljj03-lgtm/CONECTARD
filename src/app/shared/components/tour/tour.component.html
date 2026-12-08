@@ -1,0 +1,21 @@
+@if (step) {
+  <div class="tour" role="dialog" aria-labelledby="tour-title" aria-describedby="tour-text">
+    @if (spot) {
+      <!-- El botón resaltado: tocarlo también avanza (no abre la pantalla mientras dura el tutorial). -->
+      <button type="button" class="tour__spot" [style.top.px]="spot.top" [style.left.px]="spot.left" [style.width.px]="spot.width" [style.height.px]="spot.height" (click)="tour.next()" [attr.aria-label]="'Siguiente'"></button>
+    } @else {
+      <div class="tour__shade"></div>
+    }
+    <div class="tour__card" [class.tour__card--center]="!spot" [style.top.px]="spot && !cardAbove ? cardTop : null" [style.bottom.px]="spot && cardAbove ? cardBottom : null">
+      @if (!isLast) { <p class="tour__count">Paso {{ index + 1 }} de {{ total - 1 }}</p> }
+      @else { <span class="tour__party" aria-hidden="true">🎉</span> }
+      <h2 id="tour-title">{{ step.title }}</h2>
+      <p id="tour-text">{{ step.text }}</p>
+      <div class="tour__actions">
+        @if (!isLast) { <button type="button" class="tour__skip" (click)="tour.finish()">Saltar</button> }
+        @if (index > 0 && !isLast) { <button type="button" class="tour__btn tour__btn--ghost" (click)="tour.back()">Atrás</button> }
+        <button #nextButton type="button" class="tour__btn tour__btn--primary" (click)="tour.next()">{{ isLast ? '¡Listo!' : 'Siguiente' }}</button>
+      </div>
+    </div>
+  </div>
+}

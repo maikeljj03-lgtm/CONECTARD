@@ -1,3 +1,5 @@
+import { AuthService } from '../../../../core/services/auth.service';
+import { TourService } from '../../../../core/services/tour.service';
 import { ChangeDetectorRef, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import * as L from 'leaflet';
 import { Subscription } from 'rxjs';
@@ -40,6 +42,8 @@ export class SettingsPage implements OnInit, OnDestroy {
   private readonly security = inject(SecurityService);
   private readonly zone = inject(NgZone);
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly auth = inject(AuthService);
+  private readonly tour = inject(TourService);
   private readonly subscriptions = new Subscription();
   @ViewChild('alertMap') private alertMapElement?: ElementRef<HTMLDivElement>;
   private map?: L.Map;
@@ -366,6 +370,11 @@ export class SettingsPage implements OnInit, OnDestroy {
       this.mfaBusy = false;
       this.changeDetector.markForCheck();
     }
+  }
+
+  /** Vuelve a mostrar el tutorial de bienvenida (en Inicio). */
+  replayTour(): void {
+    void this.tour.replay(this.auth.getCachedCurrentUser()?.id);
   }
 
   // ---------- RF-62: constancia ----------

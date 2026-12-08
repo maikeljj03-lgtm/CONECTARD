@@ -1,3 +1,5 @@
+import { AuthService } from '../../../../core/services/auth.service';
+import { TourService } from '../../../../core/services/tour.service';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
@@ -44,6 +46,8 @@ export class HomePage implements OnInit, OnDestroy {
   private readonly engagement = inject(EngagementService);
   private readonly eventsService = inject(EventsService);
   private readonly notifications = inject(NotificationsService);
+  private readonly auth = inject(AuthService);
+  private readonly tour = inject(TourService);
 
   readonly roleLabels = ROLE_LABELS;
   readonly statusLabels = REPORT_STATUS_LABELS;
@@ -83,7 +87,12 @@ export class HomePage implements OnInit, OnDestroy {
       this.unread = count;
       this.changeDetector.markForCheck();
     });
+    // Primera vez en Inicio: tutorial corto de los botones principales (no espera a que carguen los datos:
+    // los botones que muestra siempre están en pantalla).
+    this.tour.offer(this.auth.getCachedCurrentUser()?.id);
     await this.loadData();
+    // Por si la sesión aún no estaba en memoria al abrir (no se repite si ya se mostró).
+    this.tour.offer(this.auth.getCachedCurrentUser()?.id);
   }
 
   private viewEntered = false;

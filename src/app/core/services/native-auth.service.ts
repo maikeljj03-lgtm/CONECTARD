@@ -22,20 +22,33 @@ export class NativeAuthService {
     if (this.started || !Capacitor.isNativePlatform()) return;
     this.started = true;
     void App.addListener('appUrlOpen', ({ url }) => this.zone.run(() => void this.handle(url)));
+    // Botón "atrás" de Android. Android avisa primero a Capacitor (backButton) y luego a Ionic (ionBackButton).
+    // - Si hay una ventana abierta (cámara, QR, vista previa, asistente, tutorial, menús), solo se cierra.
+    // - Si no, se vuelve a la pantalla anterior; en la pantalla principal se sale de la app.
+    // Todo se decide en un solo lugar (con más prioridad que Ionic) para no retroceder dos veces.
+    let closedOverlayAt = 0;
+    let canGoBack = true;
+    void App.addListener('backButton', (event) => this.zone.run(() => {
+      canGoBack = event.canGoBack;
+      if (openOverlay()) {
+        closedOverlayAt = Date.now();
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+      }
+    }));
+    document.addEventListener('ionBackButton', (event) => {
+      const register = (event as CustomEvent<{ register: (priority: number, handler: () => void) => void }>).detail.register;
+      register(200, () => this.zone.run(() => {
+        // El mismo toque que cerró la ventana no debe además cambiar de pantalla.
+        const justClosed = closedOverlayAt > 0 && Date.now() - closedOverlayAt < 5000;
+        closedOverlayAt = 0;
+        if (justClosed || openOverlay()) return;
+        const path = location.pathname;
+        if (!canGoBack || ['/inicio', '/landing', '/'].includes(path)) void App.exitApp();
+        else history.back();
+      }));
+    });
     // Si Android cerró la app mientras la persona estaba en el navegador (pasa en teléfonos con poca
     // memoria), el enlace de regreso la abre desde cero: ahí llega como dirección de arranque.
-    // Botón "atrás" de Android: vuelve a la pantalla anterior; en la pantalla principal sale de la app
-    // (sin esto se quedaba en la página de inicio pública o volvía al acceso con la sesión abierta).
-    void App.addListener('backButton', ({ canGoBack }) => this.zone.run(() => {
-      // Si hay una ventana abierta (cámara, QR, vista previa, asistente, menús), "atrás" la cierra.
-      if (openOverlay()) {
-        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-        return;
-      }
-      const path = location.pathname;
-      if (!canGoBack || ['/inicio', '/landing', '/'].includes(path)) void App.exitApp();
-      else history.back();
-    }));
     void App.getLaunchUrl().then((launch) => {
       if (launch?.url) this.zone.run(() => void this.handle(launch.url));
     }).catch(() => undefined);
@@ -67,6 +80,7 @@ function openOverlay(): boolean {
     '.share__menu',
     '.flag__menu',
     'app-notification-bell .panel',
+    'app-tour .tour',
   ];
   return [...document.querySelectorAll<HTMLElement>(selectors.join(','))].some((element) => element.getClientRects().length > 0);
 }
