@@ -31,6 +31,7 @@ export class AuthPage implements OnInit, OnDestroy {
   private readonly verification = inject(VerificationService);
 
   mode: AuthMode = 'login';
+  private modeReady = false;
   loginForm: FormGroup;
   registerForm: FormGroup;
   otpForm: FormGroup;
@@ -90,6 +91,10 @@ export class AuthPage implements OnInit, OnDestroy {
       const nextMode = requestedMode && (AUTH_MODES as readonly string[]).includes(requestedMode)
         ? requestedMode
         : 'login';
+      // Al volver a esta pantalla (por ejemplo, después de leer los Términos) Ionic vuelve a emitir los
+      // parámetros: si el modo no cambió, se conserva el paso y lo escrito.
+      if (this.modeReady && nextMode === this.mode) return;
+      this.modeReady = true;
       this.mode = nextMode;
       this.showPassword = false;
       this.registerStep = this.applyRoleFromQuery(this.route.snapshot.queryParamMap.get('rol')) ? 2 : 1;

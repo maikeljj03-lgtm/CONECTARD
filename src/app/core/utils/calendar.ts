@@ -32,9 +32,10 @@ export function buildIcs(event: CalendarEvent, now: Date = new Date()): string {
     `DTSTART:${icsDate(event.start)}`,
     `DTEND:${icsDate(event.end)}`,
     `SUMMARY:${icsText(event.title)}`,
-    `DESCRIPTION:${icsText(`${event.description}\n\n${event.url}`)}`,
+    `DESCRIPTION:${icsText(event.url ? `${event.description}\n\n${event.url}` : event.description)}`,
     `LOCATION:${icsText(event.location)}`,
-    `URL:${event.url}`,
+    // Sin dirección web pública (app instalada) no se pone un enlace que no abriría nada.
+    ...(event.url ? [`URL:${event.url}`] : []),
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n');

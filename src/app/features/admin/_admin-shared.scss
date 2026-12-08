@@ -239,3 +239,12 @@
   }
   .table input[type='checkbox'] { width: 22px; height: 22px; }
 }
+
+// Consola en el teléfono: áreas de toque cómodas (enlaces de tabla, etiquetas y casillas).
+@media (pointer: coarse) {
+  :host a:not(.btn), :host button.chip {
+    position: relative;
+    &::after { position: absolute; inset: -12px -4px; content: ''; }
+  }
+  :host input[type='checkbox'] { width: 24px !important; height: 24px !important; }
+}

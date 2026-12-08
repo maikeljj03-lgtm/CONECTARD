@@ -82,7 +82,8 @@ html, body { background: var(--crd-bg); color: var(--crd-text); }
 // miden unos 17 px de alto: se les da un área de toque invisible más grande sin mover el diseño.
 @media (pointer: coarse) {
   .auth-panel__explore, .auth-back, .auth-forgot, .legal-bar__back, .back-link, .panel__link, .link-more,
-  .link--small, .footer__col a, .link-button {
+  .link--small, .footer__col a, .site-footer__col a, .site-footer__bottom a, figcaption a, .photo-credit a, .link-button,
+  .pref-link, .notif__remove, button.switch {
     position: relative;
     &::after { position: absolute; inset: -12px -6px; content: ''; }
   }
@@ -90,5 +91,11 @@ html, body { background: var(--crd-bg); color: var(--crd-text); }
 
 // App nativa con el teclado abierto (clase puesta en AppComponent): no tapar el campo que se escribe.
 body.keyboard-open {
+  app-bottom-nav, .chat-fab { display: none !important; }
+}
+
+// Con una ventana abierta (QR, cámara, vista previa, ficha), la barra inferior y el botón
+// del asistente no deben quedar encima de ella.
+body:has(.ion-page:not(.ion-page-hidden) [aria-modal="true"]) {
   app-bottom-nav, .chat-fab { display: none !important; }
 }

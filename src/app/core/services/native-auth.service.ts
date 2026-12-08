@@ -27,6 +27,11 @@ export class NativeAuthService {
     // Botón "atrás" de Android: vuelve a la pantalla anterior; en la pantalla principal sale de la app
     // (sin esto se quedaba en la página de inicio pública o volvía al acceso con la sesión abierta).
     void App.addListener('backButton', ({ canGoBack }) => this.zone.run(() => {
+      // Si hay una ventana abierta (cámara, QR, vista previa, asistente, menús), "atrás" la cierra.
+      if (openOverlay()) {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        return;
+      }
       const path = location.pathname;
       if (!canGoBack || ['/inicio', '/landing', '/'].includes(path)) void App.exitApp();
       else history.back();
@@ -52,4 +57,16 @@ export class NativeAuthService {
       await this.router.navigate(['/auth/login'], { queryParams: { auth_callback: 'failed' } });
     }
   }
+}
+
+/** ¿Hay una ventana o menú abierto en la pantalla actual? */
+function openOverlay(): boolean {
+  const selectors = [
+    '.ion-page:not(.ion-page-hidden) [aria-modal="true"]',
+    'app-assistant-chat .chat',
+    '.share__menu',
+    '.flag__menu',
+    'app-notification-bell .panel',
+  ];
+  return [...document.querySelectorAll<HTMLElement>(selectors.join(','))].some((element) => element.getClientRects().length > 0);
 }

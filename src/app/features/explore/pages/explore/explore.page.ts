@@ -253,7 +253,7 @@ export class ExplorePage implements OnInit, AfterViewInit, OnDestroy {
 
   setSort(sort: Sort): void {
     this.sort = sort;
-    void this.router.navigate([], { queryParams: { orden: sort === 'recientes' ? null : sort }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { orden: sort === 'recientes' ? null : sort }, queryParamsHandling: 'merge', replaceUrl: true });
     if (sort === 'cercanos' && !this.location) this.locate();
   }
 
@@ -300,7 +300,7 @@ export class ExplorePage implements OnInit, AfterViewInit, OnDestroy {
 
   /** Guarda los filtros y la vista en la dirección: el enlace se puede compartir. */
   private syncUrl(): void {
-    void this.router.navigate([], {
+    void this.router.navigate([], { relativeTo: this.route,
       queryParams: { ...toQueryParams(this.filters), vista: this.mode === 'calor' ? 'calor' : null },
       queryParamsHandling: 'merge',
       replaceUrl: true,
@@ -417,14 +417,14 @@ export class ExplorePage implements OnInit, AfterViewInit, OnDestroy {
       this.map.flyTo([report.latitude, report.longitude], zoom, { duration: .6 });
     }
     this.highlight(report.id);
-    void this.router.navigate([], { queryParams: { reporte: report.id }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { reporte: report.id }, queryParamsHandling: 'merge', replaceUrl: true });
     this.changeDetector.markForCheck();
   }
 
   closePreview(): void {
     this.selected = null;
     this.highlight(null);
-    void this.router.navigate([], { queryParams: { reporte: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { reporte: null }, queryParamsHandling: 'merge', replaceUrl: true });
   }
 
   setMode(mode: MapMode): void {

@@ -137,6 +137,11 @@ export function startDomTranslation(book: PhraseBook, root: Node = document.body
     if (node.nodeType !== Node.ELEMENT_NODE && node.nodeType !== Node.DOCUMENT_FRAGMENT_NODE) return;
     if (node.nodeType === Node.ELEMENT_NODE) {
       const element = node as Element;
+      // En un cuadro de texto no se toca lo que escribe la persona, pero sí su texto de ayuda (placeholder).
+      if (element.tagName === 'TEXTAREA') {
+        if (!skipped(element.parentElement)) translateAttributes(element);
+        return;
+      }
       if (skipped(element)) return;
       translateAttributes(element);
     }
@@ -149,7 +154,7 @@ export function startDomTranslation(book: PhraseBook, root: Node = document.body
       if (mutation.type === 'characterData') translateText(mutation.target as Text);
       else if (mutation.type === 'attributes') {
         const element = mutation.target as Element;
-        if (!skipped(element)) translateAttributes(element);
+        if (!skipped(element.tagName === 'TEXTAREA' ? element.parentElement : element)) translateAttributes(element);
       } else mutation.addedNodes.forEach(walk);
     }
   });

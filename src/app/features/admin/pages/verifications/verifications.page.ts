@@ -1,3 +1,5 @@
+import { Capacitor } from '@capacitor/core';
+import { Browser } from '@capacitor/browser';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ORGANIZATION_TYPES, ROLE_LABELS } from '../../../../core/constants/catalogs';
 import type { VerificationRequestWithProfile } from '../../../../core/models/verification.model';
@@ -66,6 +68,16 @@ export class AdminVerificationsPage implements OnInit {
   }
 
   async openDocument(path: string): Promise<void> {
+    // App instalada: el WebView no abre pestañas; el documento se muestra en el navegador del teléfono.
+    if (Capacitor.isNativePlatform()) {
+      try {
+        await Browser.open({ url: await this.verification.documentUrl(path) });
+      } catch (error) {
+        this.error = friendlyDataError(error);
+        this.changeDetector.markForCheck();
+      }
+      return;
+    }
     // Se abre la pestaña antes de la espera para que el navegador no la bloquee.
     // (Con 'noopener' window.open devuelve null, por eso se corta el vínculo a mano.)
     const preview = window.open('', '_blank');

@@ -33,4 +33,14 @@ describe('Mensajes de error de Supabase', () => {
     // Los mensajes propios en español se siguen mostrando tal cual.
     expect(friendlyDataError({ code: '42501', message: 'Para sumarte necesitas ser voluntario.' })).toBe('Para sumarte necesitas ser voluntario.');
   });
+  it('distingue el tiempo agotado de una subida y el de una consulta, sin texto técnico', () => {
+    expect(friendlyDataError(new DOMException('La subida del archivo tardó demasiado.', 'TimeoutError'))).toContain('La subida tardó más de lo esperado');
+    expect(friendlyDataError(new DOMException('La solicitud tardó demasiado.', 'TimeoutError'))).toBe('El servidor tardó demasiado en responder. Revisa tu conexión e inténtalo otra vez.');
+    expect(friendlyDataError({ message: 'TimeoutError: La solicitud tardó demasiado.', code: '' })).toBe('El servidor tardó demasiado en responder. Revisa tu conexión e inténtalo otra vez.');
+  });
+  it('no muestra errores internos de programación', () => {
+    expect(friendlyDataError(new TypeError('(h ?? []).map is not a function'))).toBe('Ocurrió un error inesperado. Inténtalo de nuevo.');
+    expect(friendlyDataError(new TypeError('Failed to fetch'))).toBe('No pudimos conectar con el servidor. Revisa tu conexión.');
+    expect(friendlyDataError(new Error('La foto debe ser JPG, PNG o WebP.'))).toBe('La foto debe ser JPG, PNG o WebP.');
+  });
 });

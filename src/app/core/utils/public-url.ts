@@ -4,6 +4,8 @@
 // Sin configurar, se usa la dirección actual; en la app nativa esa dirección es https://localhost
 // y no sirve fuera del teléfono, por eso conviene configurarla al publicar la web.
 
+import { Capacitor } from '@capacitor/core';
+
 let configured = '';
 
 export function setPublicAppUrl(value: string | null | undefined): void {
@@ -14,6 +16,16 @@ export function setPublicAppUrl(value: string | null | undefined): void {
   } catch {
     configured = '';
   }
+}
+
+/**
+ * Enlace para compartir fuera de la app, o null si no existe uno que funcione: en la app instalada
+ * sin NEXT_PUBLIC_APP_URL la dirección sería https://localhost, que no abre nada en otro teléfono.
+ */
+export function shareableUrl(path: string): string | null {
+  if (configured) return new URL(path, configured).toString();
+  if (Capacitor.isNativePlatform()) return null;
+  return new URL(path, window.location.origin).toString();
 }
 
 /** Dirección absoluta de una ruta de la app para compartirla. */

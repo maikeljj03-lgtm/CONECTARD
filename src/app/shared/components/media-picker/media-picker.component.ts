@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, ElementRef, EventEmitter, Input, OnDestroy, Output, ViewChild, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, EventEmitter, HostListener, inject, Input, OnDestroy, Output, ViewChild } from '@angular/core';
 import { MEDIA_LIMITS, formatBytes, processMediaFile, type ProcessedMedia } from '../../../core/utils/media';
 
 export interface PickedMedia {
@@ -206,6 +206,14 @@ export class MediaPickerComponent implements OnDestroy {
     if (this.mediaRecorder?.state === 'recording') this.mediaRecorder.stop();
   }
 
+  /** Escape o el botón "atrás" de Android cierran la cámara. */
+  @HostListener('document:keydown.escape')
+  onEscape(): void {
+    if (!this.cameraOpen) return;
+    this.closeCamera();
+    this.changeDetector.markForCheck();
+  }
+
   closeCamera(): void {
     if (this.recording || this.mediaRecorder?.state === 'recording') {
       this.discardRecording = true;
@@ -323,7 +331,7 @@ export class MediaPickerComponent implements OnDestroy {
         item.status = 'ready';
       } catch (error) {
         item.status = 'error';
-        item.error = error instanceof Error ? error.message : 'No se pudo procesar el archivo.';
+        item.error = error instanceof Error && !(error instanceof TypeError || error instanceof RangeError) ? error.message : 'No se pudo procesar el archivo.';
       }
       this.items = [...this.items];
       this.emit();

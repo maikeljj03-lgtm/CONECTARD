@@ -81,6 +81,13 @@ describe('Traducción de pantallas (RF-56): en el documento', () => {
     expect(document.querySelector('b')?.textContent).toBe('Reportado');
   });
 
+  it('traduce el texto de ayuda de un cuadro de texto sin tocar lo escrito', () => {
+    document.body.innerHTML = '<textarea placeholder="Mis reportes">Mis reportes</textarea>';
+    stop = startDomTranslation(new PhraseBook(sample, 1), document.body);
+    expect(document.querySelector('textarea')?.getAttribute('placeholder')).toBe('My reports');
+    expect(document.querySelector('textarea')?.value).toBe('Mis reportes');
+  });
+
   it('traduce las preguntas de confirmación del navegador', () => {
     const asked: string[] = [];
     const original = window.confirm;

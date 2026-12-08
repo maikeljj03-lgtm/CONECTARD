@@ -1,3 +1,4 @@
+import { ActiveRouteDirective } from './directives/active-route.directive';
 import { NgModule } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { ReactiveFormsModule } from '@angular/forms';
@@ -26,7 +27,7 @@ import { TranslatePipe } from './pipes/translate.pipe';
 
 const COMPONENTS = [
   IconComponent, LogoComponent, SkylineComponent, TopbarComponent, BottomNavComponent,
-  CommunitySceneComponent, ReportCardComponent, ReportPreviewComponent, MediaPickerComponent, CanDirective,
+  CommunitySceneComponent, ReportCardComponent, ReportPreviewComponent, MediaPickerComponent, CanDirective, ActiveRouteDirective,
   ReportProgressComponent, ShareButtonComponent, ReportCommentsComponent, ReportResourcesComponent,
   FlagButtonComponent, NotificationBellComponent, CountUpDirective, AssistantChatComponent, TranslatePipe, DictationButtonComponent,
 ];

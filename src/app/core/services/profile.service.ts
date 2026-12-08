@@ -72,9 +72,14 @@ export class ProfileService {
     if (error) throw error;
 
     // Borra fotos anteriores del usuario (no es crítico si falla).
-    const { data: files } = await client.storage.from('avatars').list(user.id);
-    const old = (files ?? []).map((item) => `${user.id}/${item.name}`).filter((name) => name !== path);
-    if (old.length) await client.storage.from('avatars').remove(old);
+    // Borrar las fotos anteriores es limpieza: si falla, la foto nueva ya quedó guardada.
+    try {
+      const { data: files } = await client.storage.from('avatars').list(user.id);
+      const old = (Array.isArray(files) ? files : []).map((item) => `${user.id}/${item.name}`).filter((name) => name !== path);
+      if (old.length) await client.storage.from('avatars').remove(old);
+    } catch {
+      // Se intentará de nuevo la próxima vez que cambie la foto.
+    }
 
     return data as Profile;
   }

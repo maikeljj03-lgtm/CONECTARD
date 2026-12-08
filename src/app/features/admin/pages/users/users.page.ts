@@ -1,5 +1,5 @@
 import { dateLocale } from '../../../../core/i18n/i18n';
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, HostListener, OnInit, inject } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { REPORT_CATEGORIES, REPORT_STATUS_LABELS, ROLE_LABELS } from '../../../../core/constants/catalogs';
 import { DR_PROVINCES } from '../../../../core/constants/geography';
@@ -205,6 +205,8 @@ export class AdminUsersPage implements OnInit {
     this.scopeCategories = new Set(this.scope?.service_categories ?? []);
   }
 
+  /** Escape o el botón "atrás" de Android cierran la ventana. */
+  @HostListener('document:keydown.escape')
   closeDetail(): void {
     this.detail = null;
     this.detailLoading = false;

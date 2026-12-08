@@ -20,6 +20,7 @@ public class MainActivity extends BridgeActivity {
         // Se borra antes de abrir el WebView; la sesión y los datos guardados no se tocan.
         deleteRecursively(new File(getDir("webview", MODE_PRIVATE), "Default/Service Worker"));
         registerPlugin(AvisosPlugin.class);
+        registerPlugin(SistemaPlugin.class);
         super.onCreate(savedInstanceState);
         openFromNotice(getIntent());
     }

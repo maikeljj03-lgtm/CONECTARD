@@ -45,6 +45,19 @@ export class AppComponent implements OnDestroy {
       // responder) el botón "Comentar" quedaba debajo del teclado. Se muestra el formulario entero.
       void Keyboard.addListener('keyboardDidShow', () => revealActiveForm());
     }
+    // En la app instalada no hay pestañas: un enlace interno con target="_blank" recargaría toda la app
+    // (y se perdería lo escrito, por ejemplo en el registro). Se abre dentro de la app y se puede volver.
+    if (this.native) {
+      document.addEventListener('click', (event) => {
+        const link = (event.target as Element | null)?.closest?.('a[target="_blank"]') as HTMLAnchorElement | null;
+        if (!link || event.defaultPrevented || !link.href) return;
+        const url = new URL(link.href, location.href);
+        if (url.origin !== location.origin) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        void this.router.navigateByUrl(url.pathname + url.search + url.hash);
+      }, true);
+    }
     // Se tocó un aviso del teléfono (con la app cerrada o en segundo plano): se abre su pantalla.
     if (nativeNoticesAvailable()) {
       const openPending = async () => {

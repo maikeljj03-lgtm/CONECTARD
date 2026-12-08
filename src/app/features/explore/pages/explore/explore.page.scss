@@ -520,6 +520,8 @@
     .explore-map__legend:not(.explore-map__legend--heat) { display: none; }
     .explore-map__legend--heat { bottom: calc(150px + env(safe-area-inset-bottom, 0px)); width: 190px; }
     .explore-map__top { right: 66px; }
+    // Los botones + y − quedaban detrás del botón del asistente y de la barra inferior.
+    .leaflet-bottom.leaflet-right { bottom: calc(176px + env(safe-area-inset-bottom, 0px)); }
     .explore-mode button { padding: 0 10px; font-size: 12.5px; }
     .explore-toast { top: 112px; }
 

@@ -16,7 +16,7 @@ import { friendlyDataError } from '../../../../core/utils/data-errors';
 import { rememberReturnUrl } from '../../../../core/utils/return-url';
 import { initialsOf } from '../../../../core/utils/text';
 import { deliverFile } from '../../../../core/utils/files';
-import { publicUrl } from '../../../../core/utils/public-url';
+import { publicUrl, shareableUrl } from '../../../../core/utils/public-url';
 
 /**
  * Detalle de una jornada (RF-27) con inscripción y pase de lista por QR (RF-28).
@@ -242,7 +242,7 @@ export class EventDetailPage implements OnInit, OnDestroy {
       this.checkInMessage = friendlyDataError(error);
     } finally {
       // Se quita el código de la dirección para que no quede en el historial ni se comparta.
-      void this.router.navigate([], { queryParams: { asistencia: null }, queryParamsHandling: 'merge', replaceUrl: true });
+      void this.router.navigate([], { relativeTo: this.route, queryParams: { asistencia: null }, queryParamsHandling: 'merge', replaceUrl: true });
       this.changeDetector.markForCheck();
     }
   }
@@ -343,6 +343,7 @@ export class EventDetailPage implements OnInit, OnDestroy {
   @HostListener('document:keydown.escape')
   closeFullscreen(): void {
     this.qrFullscreen = false;
+    if (this.scanning) this.stopScan();
   }
 
   async loadRoster(): Promise<void> {
@@ -401,7 +402,7 @@ export class EventDetailPage implements OnInit, OnDestroy {
       location: this.place,
       start: event.starts_at,
       end: event.ends_at,
-      url: publicUrl(`/jornadas/${event.id}`),
+      url: shareableUrl(`/jornadas/${event.id}`) ?? '',
     });
     await deliverFile('jornada-conectard.ics', new Blob([ics], { type: 'text/calendar;charset=utf-8' })).catch((error: unknown) => {
       this.actionError = friendlyDataError(error);

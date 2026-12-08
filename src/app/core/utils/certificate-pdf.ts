@@ -19,7 +19,7 @@ export function hoursLabel(hours: number): string {
  * Genera y descarga la constancia en PDF (RF-62). jsPDF se carga solo cuando hace falta,
  * así no pesa en la app. Incluye el código y el enlace para verificarla.
  */
-export async function downloadCertificatePdf(certificate: Certificate, verifyUrl: string): Promise<void> {
+export async function downloadCertificatePdf(certificate: Certificate, verifyUrl: string | null): Promise<void> {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const width = doc.internal.pageSize.getWidth();
@@ -99,7 +99,8 @@ export async function downloadCertificatePdf(certificate: Certificate, verifyUrl
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
   doc.setTextColor(0, 130, 123);
-  doc.textWithLink(`Verifícala en ${verifyUrl}`, center, 178, { align: 'center', url: verifyUrl });
+  if (verifyUrl) doc.textWithLink(`Verifícala en ${verifyUrl}`, center, 178, { align: 'center', url: verifyUrl });
+  else doc.text('Verifícala con este código en la app ConectaRD (Datos abiertos > Verifícala aquí).', center, 178, { align: 'center' });
   doc.setTextColor(125, 138, 137);
   doc.setFontSize(8.5);
   doc.text('Las horas se calculan con la duración de cada jornada a la que asistió (máximo 12 horas por jornada).', center, 188, { align: 'center' });

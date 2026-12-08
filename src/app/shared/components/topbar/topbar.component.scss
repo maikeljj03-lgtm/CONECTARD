@@ -18,7 +18,7 @@
   margin-inline: auto;
 }
 
-.app-topbar__brand { display: inline-flex; flex: none; margin-right: auto; text-decoration: none; }
+.app-topbar__brand { display: inline-flex; flex: none; align-items: center; min-height: 44px; margin-right: auto; text-decoration: none; }
 
 .app-topbar__nav {
   display: flex;

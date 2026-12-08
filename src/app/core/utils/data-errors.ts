@@ -5,7 +5,12 @@ export function friendlyDataError(error: unknown): string {
   const detail = String(candidate?.message ?? '');
   const lower = detail.toLowerCase();
 
-  if (candidate?.name === 'TimeoutError') return 'La subida tardó más de lo esperado y se canceló. Revisa tu conexión e inténtalo otra vez; el archivo sigue disponible para reintentar.';
+  // Tiempo de espera agotado (fetchWithTimeout). Supabase a veces lo envuelve como "TimeoutError: …".
+  if (candidate?.name === 'TimeoutError' || /timeouterror|tardó demasiado/i.test(detail)) {
+    return /subida/i.test(detail)
+      ? 'La subida tardó más de lo esperado y se canceló. Revisa tu conexión e inténtalo otra vez; el archivo sigue disponible para reintentar.'
+      : 'El servidor tardó demasiado en responder. Revisa tu conexión e inténtalo otra vez.';
+  }
   if (candidate?.name === 'AbortError' || lower.includes('signal is aborted') || lower.includes('aborted without reason')) {
     return 'La conexión se interrumpió durante la subida. Revisa tu conexión e inténtalo otra vez; el archivo sigue disponible para reintentar.';
   }
@@ -32,6 +37,10 @@ export function friendlyDataError(error: unknown): string {
   // Sesión vencida o inválida (mensajes técnicos de Supabase Auth en inglés).
   if (/\bjwt\b|auth session missing|session.*(expired|not found)|refresh token|invalid claim/i.test(detail) || code === 'PGRST301' || code === 'PGRST303') {
     return 'Tu sesión venció. Cierra sesión y vuelve a entrar.';
+  }
+  // Fallos internos de programación (p. ej. "x.map is not a function"): no se muestra el texto técnico.
+  if (error instanceof TypeError || error instanceof RangeError || error instanceof ReferenceError || error instanceof SyntaxError) {
+    return 'Ocurrió un error inesperado. Inténtalo de nuevo.';
   }
   return detail || 'Ocurrió un error. Inténtalo de nuevo.';
 }

@@ -1,3 +1,4 @@
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
 import { currentLanguage, LANGUAGE_STORAGE_KEY, type Language } from '../i18n/i18n';
@@ -6,6 +7,8 @@ export type ThemePreference = 'system' | 'light' | 'dark';
 
 export const THEME_STORAGE_KEY = 'conectard-tema';
 export const DATA_SAVER_STORAGE_KEY = 'conectard-ahorro-datos';
+
+const ConectaSistema = registerPlugin<{ setTheme(options: { dark: boolean; color: string }): Promise<void> }>('ConectaSistema');
 
 const THEME_COLORS = { light: '#FBFAF7', dark: '#0E191B' } as const;
 
@@ -89,5 +92,9 @@ export class PreferencesService {
     root.style.colorScheme = theme;
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', THEME_COLORS[theme]);
     document.querySelector('meta[name="color-scheme"]')?.setAttribute('content', theme);
+    // App de Android: las barras del sistema (hora, batería, navegación) siguen el tema.
+    if (Capacitor.isPluginAvailable('ConectaSistema')) {
+      void ConectaSistema.setTheme({ dark: theme === 'dark', color: THEME_COLORS[theme] }).catch(() => undefined);
+    }
   }
 }

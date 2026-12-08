@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, ChangeDetectorRef, Component, ElementRef, HostListener, Input, inject } from '@angular/core';
-import { publicUrl } from '../../../core/utils/public-url';
+import { shareableUrl } from '../../../core/utils/public-url';
 import { Capacitor } from '@capacitor/core';
 import { Share } from '@capacitor/share';
 import { copyText } from '../../../core/utils/clipboard';
@@ -50,8 +50,9 @@ export class ShareButtonComponent {
   open = false;
   copied = false;
 
+  /** Vacío en la app instalada sin dirección web pública: se comparte solo el texto. */
   get url(): string {
-    return publicUrl(this.path);
+    return shareableUrl(this.path) ?? '';
   }
 
   get message(): string {
@@ -66,7 +67,7 @@ export class ShareButtonComponent {
     // App nativa: el menú "Compartir" de Android / iPhone (el navegador interno no tiene navigator.share).
     if (Capacitor.isNativePlatform()) {
       try {
-        await Share.share({ title: this.title, text: this.message, url: this.url, dialogTitle: this.title });
+        await Share.share({ title: this.title, text: this.message, ...(this.url ? { url: this.url } : {}), dialogTitle: this.title });
         return;
       } catch (error) {
         if (/cancel/i.test(String((error as { message?: string })?.message ?? error))) return;

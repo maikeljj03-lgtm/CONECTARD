@@ -83,7 +83,7 @@ export class AdminAuditPage implements OnInit {
   async clearTarget(): Promise<void> {
     this.target = null;
     this.page = 0;
-    void this.router.navigate([], { queryParams: { persona: null }, queryParamsHandling: 'merge', replaceUrl: true });
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { persona: null }, queryParamsHandling: 'merge', replaceUrl: true });
     await this.load();
   }
 
