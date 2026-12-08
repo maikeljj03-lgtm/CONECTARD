@@ -4,15 +4,19 @@ import { AuthService } from '../services/auth.service';
 import { quickPosition } from '../utils/geo';
 import { guestOnlyGuard } from './session.guard';
 
+let trusted = new Set<string>();
+let otpSent: string[] = [];
+
 function authStub(user: { id: string; email: string; email_confirmed_at: string } | null) {
   return {
     initialize: async () => undefined,
     getCurrentUser: async () => user,
     getCachedCurrentUser: () => user,
     cacheAuthenticatedUser: () => undefined,
-    isDeviceTrusted: () => true,
+    isDeviceTrusted: (id: string) => trusted.has(id) || id === 'u1',
+    trustDevice: (id: string) => void trusted.add(id),
     signOut: async () => ({ error: null }),
-    startDeviceVerification: async () => undefined,
+    startDeviceVerification: async (email: string) => void otpSent.push(email),
   };
 }
 
@@ -46,6 +50,26 @@ describe('Páginas solo de visitantes (landing y acceso)', () => {
 
   it('una cuenta sin correo confirmado no entra (va al login con el aviso)', async () => {
     expect(await run('/landing', { ...signedIn, email_confirmed_at: '' })).toBe('/auth/login?unverified=1');
+  });
+});
+
+describe('Regreso de Google en un dispositivo nuevo', () => {
+  beforeEach(() => {
+    trusted = new Set();
+    otpSent = [];
+    sessionStorage.clear();
+  });
+  const fresh = { id: 'u2', email: 'luis@gmail.com', email_confirmed_at: '2026-12-01T00:00:00Z' };
+
+  it('al volver de Google entra directo, sin enviar código por correo', async () => {
+    expect(await run('/landing?code=abc123', fresh)).toBe('/inicio');
+    expect(otpSent).toEqual([]);
+    expect(trusted.has('u2')).toBe(true);
+  });
+
+  it('entrar sin venir de Google en un dispositivo nuevo sí pide el código', async () => {
+    expect(await run('/landing', fresh)).toBe('/auth/verify-login');
+    expect(otpSent).toEqual(['luis@gmail.com']);
   });
 });
 

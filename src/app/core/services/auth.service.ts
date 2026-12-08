@@ -285,7 +285,11 @@ export class AuthService {
     const client = await this.getClient();
     const { data, error } = await client.auth.exchangeCodeForSession(code);
     if (error) throw error;
-    if (data.user) this.cacheAuthenticatedUser(data.user);
+    if (data.user) {
+      // Entró con Google: Google ya comprobó quién es, no hace falta el código por correo.
+      this.trustDevice(data.user.id);
+      this.cacheAuthenticatedUser(data.user);
+    }
   }
 
   /**
