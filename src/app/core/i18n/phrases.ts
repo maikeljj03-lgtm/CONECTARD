@@ -2005,4 +2005,7 @@ export const PHRASES: readonly Phrase[] = [
   ['Esta cuenta es de tipo «{0}». Para entrar con Google, elige «{1}».', 'This account is of type “{0}”. To sign in with Google, choose “{1}”.', 'Kont sa a se kalite «{0}». Pou antre ak Google, chwazi «{1}».'],
   ['Si ya tienes una cuenta, elige el tipo que ya tiene; si eliges otro, no podrás entrar.', 'If you already have an account, choose the type it already has; if you choose another, you will not be able to sign in.', 'Si ou gen yon kont deja, chwazi kalite li genyen an; si ou chwazi yon lòt, ou p ap ka antre.'],
   ['o ábrelo para rechazarlo', 'or open it to reject it', 'oswa louvri l pou rejte l'],
+  ['Aceptado ✓', 'Approved ✓', 'Apwouve ✓'],
+  ['Ya está publicado y visible para la comunidad.', 'It is already published and visible to the community.', 'Li deja pibliye epi kominote a ka wè l.'],
+  ['Lo publica: pasa a «En proceso» y lo ve la comunidad.', 'Publishes it: it moves to “In progress” and the community can see it.', 'Li pibliye l: li pase nan «An pwogrè» epi kominote a ka wè l.'],
 ];

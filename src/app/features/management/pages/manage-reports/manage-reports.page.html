@@ -79,10 +79,17 @@
                   @if (nextStatuses(report).length) {
                     <p class="manage-item__label">{{ isAdmin ? 'Moderación' : 'Cambiar estado a' }}</p>
                     <div class="manage-item__options" role="radiogroup" aria-label="Nuevo estado">
+                      @if (isAdmin && (report.status === 'en_proceso' || report.status === 'resuelto')) {
+                        <!-- Ya aceptado: se muestra junto a «Rechazado» para que se vea que ese paso ya se hizo. -->
+                        <button type="button" class="status-option is-done" disabled [style.--status]="statusColors['en_proceso']">
+                          <i></i>
+                          <span><strong>Aceptado ✓</strong><small>Ya está publicado y visible para la comunidad.</small></span>
+                        </button>
+                      }
                       @for (status of nextStatuses(report); track status) {
                         <button type="button" role="radio" class="status-option" [class.is-selected]="target === status" [attr.aria-checked]="target === status" [style.--status]="statusColors[status]" (click)="choose(status)">
                           <i></i>
-                          <span><strong>{{ status === 'en_revision' && report.status === 'rechazado' ? 'Devolver a revisión' : statusLabels[status] }}</strong><small>{{ statusDescriptions[status] }}</small></span>
+                          <span><strong>{{ status === 'en_revision' && report.status === 'rechazado' ? 'Devolver a revisión' : status === 'en_proceso' && isAdmin ? 'Aceptar y publicar' : statusLabels[status] }}</strong><small>{{ status === 'en_proceso' && isAdmin ? 'Lo publica: pasa a «En proceso» y lo ve la comunidad.' : statusDescriptions[status] }}</small></span>
                         </button>
                       }
                     </div>
