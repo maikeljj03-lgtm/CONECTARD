@@ -16,6 +16,28 @@ export class VerificationService {
     return null;
   }
 
+  /**
+   * ¿La cuenta pidió ser organización o institución y todavía no envió sus documentos?
+   * Es la misma regla para quien se registró con correo y con Google: al entrar, se le lleva a la
+   * verificación hasta que mande sus papeles (RF-06). Si no se puede consultar, devuelve false.
+   */
+  async needsDocuments(): Promise<boolean> {
+    try {
+      const client = await this.auth.supabase();
+      const user = await this.auth.getCurrentUser();
+      if (!user) return false;
+      const { data: profile, error } = await client.from('profiles').select('role, requested_role').eq('id', user.id).maybeSingle();
+      if (error || !profile) return false;
+      const wantsVerification = profile.requested_role === 'organization' || profile.requested_role === 'institution';
+      const alreadyVerified = ['organization', 'institution', 'administrator'].includes(profile.role);
+      if (!wantsVerification || alreadyVerified) return false;
+      const requests = await this.getMyRequests();
+      return !requests.some((request) => request.status === 'pending' || request.status === 'approved');
+    } catch {
+      return false;
+    }
+  }
+
   async getMyRequests(): Promise<VerificationRequest[]> {
     const client = await this.auth.supabase();
     const user = await this.auth.getCurrentUser();
@@ -73,7 +95,9 @@ export class VerificationService {
       await client.storage.from('verification-documents').remove(paths);
       throw error;
     }
-    return data as VerificationRequest;
+    const created = data as VerificationRequest;
+    this.sendMail(created.id, 'submitted');
+    return created;
   }
 
   // ---------- Administración ----------
@@ -104,5 +128,17 @@ export class VerificationService {
       notes: notes.trim() || null,
     });
     if (error) throw error;
+    this.sendMail(requestId, 'reviewed');
+  }
+
+  /**
+   * Correos de la verificación (función verification-mail): aviso a la administración al enviarla
+   * y respuesta a la organización al revisarla. No bloquea ni hace fallar la acción: la solicitud
+   * y la revisión ya quedaron guardadas, y también llega el aviso dentro de la app.
+   */
+  private sendMail(requestId: string, event: 'submitted' | 'reviewed'): void {
+    void this.auth.supabase()
+      .then((client) => client.functions.invoke('verification-mail', { body: { requestId, event } }))
+      .catch(() => undefined);
   }
 }

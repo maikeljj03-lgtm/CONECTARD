@@ -5,6 +5,7 @@ import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { parseNativeAuthUrl, takeNativeAuthNext } from '../utils/native-auth';
 import { AuthService } from './auth.service';
+import { VerificationService } from './verification.service';
 
 /**
  * App nativa (Android / iPhone): recibe el regreso del inicio de sesión con redes sociales.
@@ -16,6 +17,7 @@ export class NativeAuthService {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly zone = inject(NgZone);
+  private readonly verification = inject(VerificationService);
   private started = false;
 
   start(): void {
@@ -67,9 +69,9 @@ export class NativeAuthService {
       const selectedRole = await this.auth.completeNativeOAuth(result.code);
       // Conserva destinos de confirmación y recuperación; el rol recién elegido completa su alta.
       const next = takeNativeAuthNext();
-      const destination = next === '/inicio' && (selectedRole === 'organization' || selectedRole === 'institution')
-        ? '/verificacion?bienvenida=1'
-        : next;
+      // Igual que con correo: si pidió ser organización o institución y no ha enviado sus documentos, a la verificación.
+      const needsDocuments = selectedRole === 'organization' || selectedRole === 'institution' || await this.verification.needsDocuments();
+      const destination = next === '/inicio' && needsDocuments ? '/verificacion?bienvenida=1' : next;
       await this.router.navigateByUrl(destination, { replaceUrl: true });
     } catch {
       this.auth.clearPendingGoogleRole();

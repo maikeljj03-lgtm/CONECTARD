@@ -1,11 +1,13 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { VerificationService } from '../services/verification.service';
 import { quickPosition } from '../utils/geo';
 import { guestOnlyGuard } from './session.guard';
 
 let trusted = new Set<string>();
 let otpSent: string[] = [];
+let missingDocuments = false;
 
 function authStub(user: { id: string; email: string; email_confirmed_at: string } | null, selectedRole: string | null = null) {
   return {
@@ -24,7 +26,7 @@ function authStub(user: { id: string; email: string; email_confirmed_at: string 
 
 async function run(url: string, user: Parameters<typeof authStub>[0], selectedRole: string | null = null) {
   TestBed.resetTestingModule();
-  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthService, useValue: authStub(user, selectedRole) }] });
+  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthService, useValue: authStub(user, selectedRole) }, { provide: VerificationService, useValue: { needsDocuments: async () => missingDocuments } }] });
   const result = await TestBed.runInInjectionContext(() => guestOnlyGuard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot));
   const router = TestBed.inject(Router);
   return result instanceof UrlTree ? router.serializeUrl(result) : result;
@@ -72,6 +74,21 @@ describe('Regreso de Google en un dispositivo nuevo', () => {
   it('al elegir una institución nueva dirige a completar la verificación', async () => {
     expect(await run('/landing?code=abc123', fresh, 'institution')).toBe('/verificacion?bienvenida=1');
     expect(otpSent).toEqual([]);
+  });
+
+  it('una institución de Google que ya existía y no envió sus papeles vuelve a la verificación (igual que con correo)', async () => {
+    trusted.add('u2');
+    missingDocuments = true;
+    try {
+      expect(await run('/landing?code=abc123', fresh)).toBe('/verificacion?bienvenida=1');
+    } finally {
+      missingDocuments = false;
+    }
+  });
+
+  it('si ya envió sus papeles, entra normal al inicio', async () => {
+    trusted.add('u2');
+    expect(await run('/landing?code=abc123', fresh)).toBe('/inicio');
   });
 
   it('entrar sin venir de Google en un dispositivo nuevo sí pide el código', async () => {

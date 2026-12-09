@@ -1,5 +1,5 @@
 // Consola de administración: bloqueo, auditoría, listas, ficha, resumen y prueba aleatoria de 100 rondas.
-import { as, boot, makeUser, stepTo } from './harness.mjs';
+import { as, boot, makeUser, publish, stepTo } from './harness.mjs';
 
 const db = await boot();
 const results = [];
@@ -24,8 +24,10 @@ async function fails(desc, fn, pattern) {
   }
 }
 const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
-const nuevo = (who, title = 'Hoyo en la calle principal', anon = false) => as(db, who,
+const nuevoSinAprobar = (who, title = 'Hoyo en la calle principal', anon = false) => as(db, who,
   `insert into reports (title, description, category, latitude, longitude, province, municipality, sector, is_anonymous) values ($1, 'Un hoyo muy grande frente a la escuela', 'baches', 18.48, -69.93, 'Distrito Nacional', 'Distrito Nacional', 'Gazcue', $2) returning id`, [title, anon]).then((r) => r.rows[0].id);
+// Flujo de aprobación: el reporte nace "En revisión" y la administración lo publica.
+const nuevo = (...args) => nuevoSinAprobar(...args).then(async (res) => { await publish(db, typeof res === 'string' ? res : res.rows[0].id); return res; });
 const audit = async () => (await db.query(`select action, target_type, target_label, details from admin_audit_log order by id`)).rows;
 
 const admin = await makeUser(db, 'Ana Admin', { role: 'administrator' });
@@ -37,7 +39,7 @@ const ong = await makeUser(db, 'Fundacion Limpia', { role: 'organization' });
 const inst = await makeUser(db, 'Ayuntamiento DN', { role: 'institution', province: 'Distrito Nacional' });
 await db.query(`update auth.users set last_sign_in_at = now() - interval '2 hours' where id = $1`, [vecina]);
 const R = await nuevo(vecina);
-const RM = await nuevo(malo, 'Reporte del usuario malo');
+const RM = await nuevoSinAprobar(malo, 'Reporte del usuario malo');
 
 // ================================================================ RF-39 bloqueo
 sec('RF-39 · Bloqueo de cuentas');
@@ -74,7 +76,9 @@ await ok('Registra bloquear y desbloquear con el motivo', () => audit(), (a) => 
 await as(db, admin, `select admin_set_user_role($1, 'volunteer', 'Ayuda mucho')`, [vecina]);
 await ok('Registra el cambio de rol (de → a)', () => audit(), (a) => a.some((x) => x.action === 'cambiar_rol' && x.details.de === 'citizen' && x.details.a === 'volunteer') ? null : JSON.stringify(a));
 await as(db, ong, `select toggle_report_volunteer($1)`, [R]);
-await as(db, inst, `select set_report_status($1, 'en_revision', null)`, [R]);
+// Flujo nuevo: la institución solo puede resolver un reporte ya aprobado.
+await as(db, inst, `insert into report_evidence (report_id, path, mime_type, size_bytes) values ($1, $1 || '/evidencia/e.webp', 'image/webp', 100)`, [R]);
+await as(db, inst, `select set_report_status($1, 'resuelto', 'Listo')`, [R]);
 const before = (await audit()).length;
 await ok('Lo que hace una institución NO se registra (solo administradores)', async () => (await audit()).length === before, (v) => v ? null : 'se registró');
 await as(db, admin, `select set_report_status($1, 'rechazado', 'Duplicado')`, [RM]);
@@ -97,6 +101,9 @@ await ok('Registra la jornada cancelada por moderación', () => audit(), (a) => 
 const pide = (await db.query(`insert into auth.users (email, raw_user_meta_data) values ('pide@x.do', '{"full_name":"Pide ONG","requested_role":"organization"}') returning id`)).rows[0].id;
 await as(db, pide, `insert into verification_requests (requested_role, organization_name, organization_type, contact_name, contact_phone, coverage_area, document_paths) values ('organization','Club Verde','ong','Pepe','809-555-1234','SD', array[$1 || '/d.pdf'])`, [pide]);
 const VR = (await one(`select id from verification_requests where user_id=$1`, [pide])).id;
+await ok('Al llegar una solicitud, el administrador recibe un aviso con enlace a Verificaciones', () => one(`select title, body, link, kind from notifications where user_id=$1 and kind='verificacion' order by created_at desc limit 1`, [admin]), (n) => n && n.title === 'Nueva solicitud de verificación' && n.body.includes('Club Verde') && n.body.includes('organización') && n.link === '/admin/verificaciones' ? null : JSON.stringify(n));
+await ok('Quien pide la verificación no recibe el aviso de administración', () => one(`select count(*)::int c from notifications where user_id=$1 and title='Nueva solicitud de verificación'`, [pide]), (r) => r.c === 0 ? null : JSON.stringify(r));
+await fails('Nadie llama la función interna del aviso', () => as(db, pide, `select notify_admins_verification_request()`), 'permission denied|trigger');
 await as(db, admin, `select review_verification_request($1, false, 'Documento ilegible')`, [VR]);
 await ok('Registra la revisión de una verificación', () => audit(), (a) => a.some((x) => x.action === 'revisar_verificacion' && x.target_label === 'Club Verde' && x.details.resultado === 'rejected') ? null : JSON.stringify(a));
 await ok('El voluntariado se activa sin crear una revisión administrativa', async () => { await as(db, malo, `select activate_volunteer_role()`); return [await one(`select role, verification_status from profiles where id=$1`, [malo]), await audit()]; }, ([p, a]) => p.role === 'volunteer' && p.verification_status === 'not_required' && !a.some((x) => x.action === 'revisar_voluntario') ? null : JSON.stringify([p, a]));
@@ -114,7 +121,8 @@ await fails('Un no-administrador NO lista usuarios', () => as(db, vecina, `selec
 await ok('Lista con correo, total y paginación', () => as(db, admin, `select * from admin_users_page(null, null, null, 'recientes', 3, 0)`), (r) => r.rows.length === 3 && Number(r.rows[0].total_count) >= 8 && r.rows.every((x) => x.email) ? null : JSON.stringify(r.rows.length));
 await ok('La segunda página trae otras personas', async () => { const a = await as(db, admin, `select id from admin_users_page(null, null, null, 'recientes', 3, 0)`); const b = await as(db, admin, `select id from admin_users_page(null, null, null, 'recientes', 3, 3)`); return a.rows.every((x) => !b.rows.some((y) => y.id === x.id)); }, (v) => v ? null : 'repite');
 await ok('Busca por correo', () => as(db, admin, `select full_name from admin_users_page('berta.vecina', null, null, 'recientes', 25, 0)`), (r) => r.rows.length === 1 && r.rows[0].full_name === 'Berta Vecina' ? null : JSON.stringify(r.rows));
-await ok('Filtra por rol', () => as(db, admin, `select role from admin_users_page(null, 'administrator', null, 'recientes', 25, 0)`), (r) => r.rows.length === 2 && r.rows.every((x) => x.role === 'administrator') ? null : JSON.stringify(r.rows));
+// 3 administradores: los dos de esta prueba y el que aprueba reportes (harness).
+await ok('Filtra por rol', () => as(db, admin, `select role from admin_users_page(null, 'administrator', null, 'recientes', 25, 0)`), (r) => r.rows.length === 3 && r.rows.every((x) => x.role === 'administrator') ? null : JSON.stringify(r.rows));
 await as(db, admin, `select admin_set_user_block($1, true, 'Spam')`, [malo]);
 await ok('Filtra bloqueados', () => as(db, admin, `select full_name from admin_users_page(null, null, 'bloqueados', 'recientes', 25, 0)`), (r) => r.rows.length === 1 && r.rows[0].full_name === 'Mario Malo' ? null : JSON.stringify(r.rows));
 await ok('Ordena por reportes (y cuenta sus reportes)', () => as(db, admin, `select full_name, reports_count from admin_users_page(null, null, null, 'reportes', 25, 0)`), (r) => r.rows[0].full_name === 'Mario Malo' && r.rows[0].reports_count === 2 ? null : JSON.stringify(r.rows.slice(0, 2)));
@@ -136,8 +144,6 @@ await ok('Para exportar trae todos de una vez (hasta 5000)', () => as(db, admin,
 
 // ================================================================ RF-40 / RF-43 resumen
 sec('RF-40 / RF-43 · Resumen de la consola');
-await as(db, inst, `insert into report_evidence (report_id, path, mime_type, size_bytes) values ($1, $1 || '/evidencia/e.webp', 'image/webp', 100)`, [R]);
-await stepTo(db, inst, R, 'resuelto', 'Listo');
 await fails('Un no-administrador NO ve el resumen', () => as(db, vecina, `select admin_dashboard()`), 'administrador');
 const dash = await ok('El administrador obtiene el resumen completo', () => as(db, admin, `select admin_dashboard() d`), (r) => { const d = r.rows[0].d; return d.users && d.reports && d.queues && !('volunteers' in d.queues) && d.community && Array.isArray(d.sla) && Array.isArray(d.recent_audit) ? null : JSON.stringify(d.queues); });
 const D = dash.rows[0].d;
@@ -162,7 +168,7 @@ const pool = [R, RA, RF2];
 const unexpected = [];
 let actions = 0;
 let adminActions = 0;
-const auditStart = Number((await one(`select count(*) n from admin_audit_log`)).n);
+const auditStart = Number((await one(`select count(*) n from admin_audit_log where action in ('bloquear', 'desbloquear')`)).n);
 for (let round = 1; round <= 100; round++) {
   for (let step = 0; step < 12; step++) {
     actions++;
@@ -197,7 +203,7 @@ for (let round = 1; round <= 100; round++) {
   const bans = await one(`select count(*)::int n from auth.users u join profiles p on p.id = u.id where (u.banned_until is not null) <> p.is_blocked`);
   if (bans.n) unexpected.push(`ronda ${round}: banned_until no coincide con el bloqueo (${bans.n})`);
 }
-const auditEnd = Number((await one(`select count(*) n from admin_audit_log`)).n);
+const auditEnd = Number((await one(`select count(*) n from admin_audit_log where action in ('bloquear', 'desbloquear')`)).n);
 if (auditEnd - auditStart !== adminActions) unexpected.push(`auditoría: ${auditEnd - auditStart} registros para ${adminActions} bloqueos/desbloqueos`);
 results.push({ section, desc: `100 rondas, ${actions} acciones (${adminActions} bloqueos/desbloqueos): ningún bloqueado escribió, estados y auditoría coherentes`, pass: unexpected.length === 0, info: [...new Set(unexpected)].slice(0, 6).join(' | ') });
 

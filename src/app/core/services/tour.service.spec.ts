@@ -16,16 +16,18 @@ describe('Tutorial para cuentas nuevas (crear el primer reporte)', () => {
 
   afterEach(() => localStorage.clear());
 
-  it('va del botón + al formulario y termina con un mensaje de felicitación', () => {
-    expect(TOUR_STEPS[0].skipTo).toBe('/reportes/nuevo');
-    expect(TOUR_STEPS.map((step) => step.id)).toEqual(['empezar', 'categoria', 'titulo', 'descripcion', 'foto', 'lugar', 'enviar', 'listo']);
+  it('va de «Reportar» a «Crear reporte» y al formulario, y termina con un mensaje de felicitación', () => {
+    expect(TOUR_STEPS[0].skipTo).toBe('/reportes/mios');
+    expect(TOUR_STEPS[1].skipTo).toBe('/reportes/nuevo');
+    expect(TOUR_STEPS.map((step) => step.id)).toEqual(['empezar', 'crear', 'categoria', 'titulo', 'descripcion', 'foto', 'lugar', 'enviar', 'listo']);
     expect(TOUR_STEPS.at(-1)?.targets).toEqual([]);
   });
 
-  it('«Siguiente» en el primer paso abre el formulario de nuevo reporte', () => {
+  it('«Siguiente» lleva a «Mis reportes» y luego al formulario de nuevo reporte', () => {
     tour.start();
     tour.next();
-    expect(navigated).toEqual(['/reportes/nuevo']);
+    tour.next();
+    expect(navigated).toEqual(['/reportes/mios', '/reportes/nuevo']);
     expect(tour.step$.value?.step.id).toBe('categoria');
   });
 

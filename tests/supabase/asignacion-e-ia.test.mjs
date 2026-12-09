@@ -1,6 +1,6 @@
 // Módulos 6 y 7: asignación automática (RF-42), duplicados (RF-45), fotos sospechosas (RF-46),
 // límite de IA (RF-44/47) y una prueba aleatoria con invariantes.
-import { as, boot, makeUser, stepTo } from './harness.mjs';
+import { as, boot, makeUser, publish, stepTo } from './harness.mjs';
 
 const db = await boot();
 const results = [];
@@ -25,15 +25,32 @@ async function fails(desc, fn, pattern) {
 }
 const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
 const all = async (sql, params = []) => (await db.query(sql, params)).rows;
-const report = (who, o = {}) => as(db, who,
+const reportSinAprobar = (who, o = {}) => as(db, who,
   `insert into reports (title, description, category, latitude, longitude, province, municipality, sector, is_anonymous)
    values ($1, $2, $3, $4, $5, $6, $7, $8, $9) returning id`,
   [o.title ?? 'Hoyo grande en la calle principal', o.description ?? 'Un hoyo muy grande frente a la escuela del barrio', o.category ?? 'baches',
    o.lat ?? 18.4700, o.lon ?? -69.9300, o.province ?? 'Distrito Nacional', o.municipality ?? 'Distrito Nacional', o.sector ?? 'Gazcue', o.anon ?? false],
 ).then((r) => r.rows[0].id);
+// Flujo de aprobación: el reporte nace "En revisión" y la administración lo publica.
+const report = (...args) => reportSinAprobar(...args).then(async (res) => { await publish(db, typeof res === 'string' ? res : res.rows[0].id); return res; });
 const assigned = async (id) => (await one(`select assigned_institution_id a, assignment_mode m from reports where id=$1`, [id]));
 const notes = async (who, kind = 'asignacion') => all(`select title, body, link from notifications where user_id=$1 and kind=$2 order by id`, [who, kind]);
-const media = (who, reportId, fp, camera = true, pos = 0) => as(db, who,
+// Las fotos se suben mientras el reporte espera aprobación. Para las pruebas de huellas se crean los
+// reportes ya publicados, así que su foto se guarda como si se hubiera subido antes de aprobarlo
+// (abriendo un momento el reporte a "En revisión" con permisos de la base).
+const setStatusRaw = async (reportId, status) => {
+  await db.query(`alter table reports disable trigger user`);
+  try { await db.query(`update reports set status=$2 where id=$1`, [reportId, status]); }
+  finally { await db.query(`alter table reports enable trigger user`); }
+};
+const whilePending = async (reportId, fn) => {
+  const { status } = await one(`select status from reports where id=$1`, [reportId]);
+  if (status === 'en_revision') return fn();
+  await setStatusRaw(reportId, 'en_revision');
+  try { return await fn(); } finally { await setStatusRaw(reportId, status); }
+};
+const media = (who, reportId, fp, camera = true, pos = 0) => whilePending(reportId, () => mediaUpload(who, reportId, fp, camera, pos));
+const mediaUpload = (who, reportId, fp, camera = true, pos = 0) => as(db, who,
   `insert into report_media (report_id, path, kind, mime_type, size_bytes, position, fingerprint, camera_data)
    values ($1, $1 || '/' || $2 || '-' || gen_random_uuid() || '.webp', 'image', 'image/webp', 1000, $2, $3, $4) returning id`,
   [reportId, pos, fp, camera]).then((r) => r.rows[0].id);
@@ -93,8 +110,9 @@ await ok('Al repartir varios, las dos quedan con carga pareja (diferencia ≤ 1)
 sec('RF-42 · Solo la institución asignada gestiona');
 const otra = (await assigned(rA)).a === adn ? adn2 : adn;
 const duena = (await assigned(rA)).a;
-await fails('La otra institución de la misma provincia NO cambia el estado', () => as(db, otra, `select set_report_status($1, 'en_revision', null)`, [rA]), 'jurisdicción');
-await ok('La institución asignada sí', () => as(db, duena, `select set_report_status($1, 'en_revision', null)`, [rA]));
+// Flujo nuevo: la institución solo resuelve reportes aprobados; aquí se comprueba quién lo gestiona.
+await fails('La otra institución de la misma provincia NO cambia el estado', () => as(db, otra, `select set_report_status($1, 'resuelto', null)`, [rA]), 'jurisdicción');
+await ok('La institución asignada sí', () => as(db, duena, `select can_manage_report($1) x`, [rA]), (r) => r.rows[0].x === true ? null : 'no lo gestiona');
 await ok('can_manage_report solo es verdadero para la asignada', async () => [
   (await as(db, duena, `select can_manage_report($1) x`, [rA])).rows[0].x,
   (await as(db, otra, `select can_manage_report($1) x`, [rA])).rows[0].x,
@@ -150,7 +168,7 @@ await ok('Los reportes cerrados NO se reasignan (conservan su historial)', async
   return [before, await assigned(closed), nueva];
 }, ([b, a]) => b.a === a.a ? null : JSON.stringify([b, a]));
 await ok('El autor que cambia la categoría dentro de las 24 h reasigna su reporte', async () => {
-  const r = await report(vecino, { title: 'Agua sucia sale de la llave', description: 'Desde ayer sale agua sucia en todo el sector', category: 'otros', lat: 18.35, lon: -69.70 });
+  const r = await reportSinAprobar(vecino, { title: 'Agua sucia sale de la llave', description: 'Desde ayer sale agua sucia en todo el sector', category: 'otros', lat: 18.35, lon: -69.70 });
   const before = await assigned(r);
   await as(db, vecino, `select update_own_report($1, 'Agua sucia sale de la llave', 'Desde ayer sale agua sucia en todo el sector', 'agua', null, null, false)`, [r]);
   return [before, await assigned(r)];
@@ -159,7 +177,7 @@ await ok('El autor que cambia la categoría dentro de las 24 h reasigna su repor
 sec('RF-42 · Vista pública y consola');
 await ok('La vista pública muestra el nombre de la institución responsable', () => as(db, null, `select assigned_institution_name n, assigned_to_me m from public_reports where id=$1`, [rAgua]), (r) => r.rows[0].n === 'CAASD' && r.rows[0].m === false ? null : JSON.stringify(r.rows));
 await ok('assigned_to_me es verdadero solo para la institución asignada', () => as(db, caasd, `select count(*)::int n from public_reports where assigned_to_me`), async (r) => {
-  const real = await one(`select count(*)::int n from reports where assigned_institution_id=$1`, [caasd]);
+  const real = await one(`select count(*)::int n from reports where assigned_institution_id=$1 and status in ('en_proceso', 'resuelto')`, [caasd]); // solo los publicados
   return r.rows[0].n === real.n && real.n > 0 ? null : JSON.stringify([r.rows, real]);
 });
 await ok('La vista pública NO expone ids internos de asignación', () => as(db, null, `select * from public_reports limit 1`), (r) => !('assigned_institution_id' in r.rows[0]) && !('author_id' in r.rows[0]) ? null : Object.keys(r.rows[0]).join(','));
@@ -212,26 +230,27 @@ await ok('Los apoyos y voluntarios pasan al original, y su autor también lo apo
 });
 await ok('El duplicado queda sin apoyos ni voluntarios (nadie cuenta doble)', () => one(`select (select count(*) from report_supports where report_id=$1)::int s, (select count(*) from report_volunteers where report_id=$1)::int v`, [dup]), (r) => r.s === 0 && r.v === 0 ? null : JSON.stringify(r));
 await ok('Los puntos de apoyo no se duplican (uno por reporte apoyado)', () => all(`select ref_id, count(*)::int n from point_events where user_id=$1 and action='apoyo' group by ref_id`, [tercera]), (rows) => rows.every((x) => x.n === 1) && rows.some((x) => x.ref_id === base) && !rows.some((x) => x.ref_id === dup) ? null : JSON.stringify(rows));
-await ok('La vista pública dice a qué reporte se unió', () => as(db, null, `select merged_into from public_reports where id=$1`, [dup]), (r) => r.rows[0].merged_into === base ? null : JSON.stringify(r.rows));
+// Flujo nuevo: un reporte rechazado (unido) solo lo ven su autor y la administración.
+await ok('La vista pública dice a qué reporte se unió', () => as(db, vecino, `select merged_into from public_reports where id=$1`, [dup]), (r) => r.rows[0].merged_into === base ? null : JSON.stringify(r.rows));
 await ok('El autor recibe el aviso del rechazo con el motivo', () => notes(vecino, 'estado'), (n) => n.some((x) => x.body?.includes('Hoyo enorme')) ? null : JSON.stringify(n));
 await ok('Queda en la auditoría', () => one(`select details from admin_audit_log where action='unir_duplicado' order by id desc limit 1`), (r) => r.details.original_id === base ? null : JSON.stringify(r));
 await fails('La institución NO puede reabrir un duplicado ya unido', async () => {
   const inst = (await assigned(dup)).a;
   return as(db, inst, `select set_report_status($1, 'en_proceso', null)`, [dup]);
-}, 'se unió a otro|avanzar en orden');
+}, 'se unió a otro|avanzar en orden|después de que administración');
 await fails('No se une dos veces (ya está cerrado)', () => as(db, admin, `select admin_resolve_duplicate($1, true, null)`, [dup]), 'cerrado');
 await ok('Si el administrador lo restaura, deja de contar como unido', async () => {
   const extraDup = await report(vecina, { title: 'Hoyo enorme calle Duarte', description: 'Repito el reporte del hoyo de la calle Duarte', lat: 18.48002, lon: -69.91002 });
   await as(db, admin, `select admin_resolve_duplicate($1, true, $2)`, [extraDup, base]);
-  await as(db, admin, `select set_report_status($1, 'reportado', null)`, [extraDup]);
+  await as(db, admin, `select set_report_status($1, 'en_revision', null)`, [extraDup]);
   return one(`select status, duplicate_review, possible_duplicate_of from reports where id=$1`, [extraDup]);
-}, (r) => r.status === 'reportado' && r.duplicate_review === null && r.possible_duplicate_of === null ? null : JSON.stringify(r));
+}, (r) => r.status === 'en_revision' && r.duplicate_review === null && r.possible_duplicate_of === null ? null : JSON.stringify(r));
 await ok('Descartar quita la marca y no vuelve a aparecer', async () => {
   await as(db, admin, `select admin_resolve_duplicate($1, false, null)`, [far]);
   return one(`select possible_duplicate_of d, duplicate_review r from reports where id=$1`, [far]);
 }, (r) => r.d === null && r.r === 'descartado' ? null : JSON.stringify(r));
 await ok('Aunque el autor lo edite después, NO se vuelve a marcar', async () => {
-  await as(db, tercera, `select update_own_report($1, 'Hoyo en la calle Duarte otra vez', 'Otro hoyo distinto en la calle Duarte', 'baches', null, null, false)`, [far]);
+  await whilePending(far, () => as(db, tercera, `select update_own_report($1, 'Hoyo en la calle Duarte otra vez', 'Otro hoyo distinto en la calle Duarte', 'baches', null, null, false)`, [far]));
   return one(`select possible_duplicate_of d from reports where id=$1`, [far]);
 }, (r) => r.d === null ? null : JSON.stringify(r));
 await fails('No se une a un original cerrado', async () => {
@@ -270,7 +289,7 @@ await fails('Solo el admin lee las marcas (otros no ven nada)', async () => { co
 await fails('Sin sesión tampoco', () => as(db, null, `select * from media_flags`), 'permission denied');
 await ok('El admin las ve y la consola cuenta las fotos sospechosas', () => as(db, admin, `select id, suspicious_media from admin_reports_page(null,null,null,null,false,100,0,null,false,true)`), (r) => r.rows.some((x) => x.id === rOtra && x.suspicious_media === 1) && r.rows.some((x) => x.id === far) && r.rows.every((x) => x.suspicious_media > 0) ? null : JSON.stringify(r.rows));
 await fails('Nadie inserta marcas a mano', () => as(db, tercera, `insert into media_flags (media_id, report_id, reason) values ($1, $2, 'repetida')`, [m3, rOtra]), 'permission denied');
-await ok('Al borrar la foto se borra su marca', async () => { await as(db, tercera, `delete from report_media where id=$1`, [m2]); return all(`select * from media_flags where media_id=$1`, [m2]); }, (r) => r.length === 0 ? null : 'quedó');
+await ok('Al borrar la foto se borra su marca', async () => { await whilePending(rOtra, () => as(db, tercera, `delete from report_media where id=$1`, [m2])); return all(`select * from media_flags where media_id=$1`, [m2]); }, (r) => r.length === 0 ? null : 'quedó');
 
 // ================================================================ RF-44 / RF-47
 sec('RF-44 / RF-47 · Límite diario de la IA');
@@ -310,7 +329,7 @@ sec('Prueba aleatoria: 60 rondas con invariantes');
   const myReports = [];
   const problems = [];
   let actions = 0, expectedErrors = 0;
-  const expected = /avanzar en orden|se unió a otro|row-level security|jurisdicción|cerrado|ya está en ese estado|institución activa|consigo mismo|apoyar tu propio|período|editar|evidencia|Indica con qué|no se pueden sumar|ya se unió|organización|Solo|máximo|bloqueada/i;
+  const expected = /avanzar en orden|se unió a otro|row-level security|jurisdicción|cerrado|ya está en ese estado|institución activa|consigo mismo|apoyar tu propio|período|editar|evidencia|Indica con qué|no se pueden sumar|ya se unió|organización|Solo|máximo|bloqueada|publicado|después de que administración|aprobación administrativa/i;
 
   for (let round = 0; round < 60; round++) {
     for (let step = 0; step < 15; step++) {

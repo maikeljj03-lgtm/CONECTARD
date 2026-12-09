@@ -1,6 +1,6 @@
 // Módulo 8: cifrado (RF-51), doble factor (RF-53), API abierta (RF-57), sensores (RF-58), catastro (RF-59),
 // alertas por radio (RF-61), constancias (RF-62) y encuestas (RF-63). Incluye una prueba aleatoria con invariantes.
-import { as, boot, makeUser, stepTo } from './harness.mjs';
+import { as, boot, makeUser, publish, stepTo } from './harness.mjs';
 
 const db = await boot();
 globalThis.__aal = {};
@@ -26,11 +26,13 @@ async function fails(desc, fn, pattern) {
 }
 const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
 const all = async (sql, params = []) => (await db.query(sql, params)).rows;
-const report = (who, o = {}) => as(db, who,
+const reportSinAprobar = (who, o = {}) => as(db, who,
   `insert into reports (title, description, category, latitude, longitude, province, municipality, sector) values ($1, $2, $3, $4, $5, $6, $7, $8) returning id`,
   [o.title ?? 'Hoyo grande en la calle principal', o.description ?? 'Un hoyo muy grande frente a la escuela del barrio', o.category ?? 'baches',
    o.lat ?? 18.4700, o.lon ?? -69.9300, o.province ?? 'Distrito Nacional', o.municipality ?? 'Distrito Nacional', o.sector ?? 'Gazcue'],
 ).then((r) => r.rows[0].id);
+// Flujo de aprobación: el reporte nace "En revisión" y la administración lo publica.
+const report = (...args) => reportSinAprobar(...args).then(async (res) => { await publish(db, typeof res === 'string' ? res : res.rows[0].id); return res; });
 const notes = (who, kind) => all(`select title, body, link from notifications where user_id=$1 and kind=$2 order by id`, [who, kind]);
 const distance = (a, b, c, d) => { const R = 6371000, r = (x) => x * Math.PI / 180; const h = Math.sin(r(c - a) / 2) ** 2 + Math.cos(r(a)) * Math.cos(r(c)) * Math.sin(r(d - b) / 2) ** 2; return 2 * R * Math.asin(Math.min(1, Math.sqrt(h))); };
 
@@ -75,9 +77,11 @@ await ok('El administrador con sesión aal2 sí puede moderar el reporte', () =>
 await ok('Otro administrador sin 2FA no se ve afectado', () => as(db, admin2, `select is_admin() a`), (r) => r.rows[0].a === true ? null : 'no');
 const rInst = await report(vecina, { title: 'Basura en la esquina del parque', category: 'basura', lat: 18.46, lon: -69.95 });
 await db.query(`insert into auth.mfa_factors (user_id, status) values ($1, 'verified')`, [adn]);
-await fails('Institución con 2FA y sesión aal1 NO cambia estados', () => as(db, adn, `select set_report_status($1, 'en_revision', null)`, [rInst]), 'jurisdicción');
+// Flujo nuevo: la institución solo resuelve reportes ya aprobados (con foto de cómo quedó).
+await db.query(`insert into report_evidence (report_id, path, mime_type, size_bytes, uploaded_by) values ($1::uuid, $1::text || '/evidencia/i.webp', 'image/webp', 100, $2::uuid)`, [rInst, adn]);
+await fails('Institución con 2FA y sesión aal1 NO cambia estados', () => as(db, adn, `select set_report_status($1, 'resuelto', null)`, [rInst]), 'jurisdicción');
 globalThis.__aal[adn] = 'aal2';
-await ok('Con aal2 sí puede', () => as(db, adn, `select set_report_status($1, 'en_revision', null)`, [rInst]));
+await ok('Con aal2 sí puede', () => as(db, adn, `select set_report_status($1, 'resuelto', null)`, [rInst]));
 await fails('Nadie inventa su nivel de sesión desde la base de datos (auth.mfa_factors no es accesible)', () => as(db, vecina, `insert into auth.mfa_factors (user_id, status) values ($1, 'verified')`, [vecina]), 'permission denied');
 
 // ================================================================ RF-59
@@ -287,7 +291,8 @@ sec('Prueba aleatoria: 50 rondas con invariantes');
   // Cada aviso de alerta corresponde a una alerta que de verdad cubría el reporte (y a nadie le faltó el suyo
   // entre las alertas que existen al final, para reportes creados después de la alerta).
   const subs = (await all(`select a.user_id, a.created_at, a.radius_m, a.categories, a.active, decrypt_value(a.latitude_enc)::float8 lat, decrypt_value(a.longitude_enc)::float8 lon from alert_subscriptions a`));
-  const reps = await all(`select id, author_id, latitude, longitude, category, created_at from reports where created_at > (select min(created_at) from alert_subscriptions)`);
+  const reps = await all(`select id, author_id, latitude, longitude, category, created_at from reports where created_at > (select min(created_at) from alert_subscriptions) and status in ('en_proceso', 'resuelto')`);
+  // Flujo nuevo: el aviso sale cuando la administración publica el reporte (los de sensores que nadie aprobó no avisan).
   const sent = new Set((await all(`select user_id || '|' || link k from notifications where kind='alerta'`)).map((x) => x.k));
   let missing = 0;
   for (const r of reps) {

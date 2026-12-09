@@ -48,13 +48,36 @@ export async function makeUser(db, name, { role = 'citizen', requested = 'citize
   return id;
 }
 
-/** Avanza un reporte por cada estado del ciclo hasta el objetivo (la base exige ir en orden). */
+const reviewers = new WeakMap();
+/** Administrador de apoyo (uno por base) que aprueba los reportes en las pruebas. */
+async function reviewer(db) {
+  if (!reviewers.has(db)) reviewers.set(db, await makeUser(db, 'Admin Revisor Pruebas', { role: 'administrator' }));
+  return reviewers.get(db);
+}
+
+/**
+ * Flujo de aprobación: un reporte nuevo queda "En revisión" (privado) y solo la administración
+ * lo publica pasándolo a "En proceso". Lo aprueba el administrador de apoyo.
+ */
+export async function publish(db, reportId, note = null) {
+  return as(db, await reviewer(db), `select set_report_status($1, 'en_proceso', $2)`, [reportId, note]);
+}
+
+/**
+ * Lleva un reporte hasta el estado objetivo siguiendo el flujo: En revisión → (administración aprueba)
+ * En proceso → (institución, organización o autor) Resuelto. Si userId es administrador, aprueba él mismo.
+ */
 export async function stepTo(db, userId, reportId, target, note = null) {
   const order = ['reportado', 'en_revision', 'en_proceso', 'resuelto'];
   const current = (await db.query(`select status from public.reports where id = $1`, [reportId])).rows[0].status;
+  const actorRole = userId ? (await db.query(`select role from public.profiles where id = $1`, [userId])).rows[0]?.role : null;
   let last;
   for (let i = order.indexOf(current) + 1; i <= order.indexOf(target); i++) {
-    last = await as(db, userId, `select set_report_status($1, $2, $3)`, [reportId, order[i], order[i] === target ? note : null]);
+    const step = order[i];
+    const stepNote = step === target ? note : null;
+    if (step === 'en_revision') continue; // ya nace en revisión
+    if (step === 'en_proceso' && actorRole !== 'administrator') last = await publish(db, reportId, stepNote);
+    else last = await as(db, userId, `select set_report_status($1, $2, $3)`, [reportId, step, stepNote]);
   }
   return last;
 }

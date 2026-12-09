@@ -1,5 +1,5 @@
 // Módulo 5: pruebas de cada flujo (RF-32 a RF-38) y prueba aleatoria de 100 rondas con invariantes.
-import { as, boot, makeUser, stepTo } from './harness.mjs';
+import { as, boot, makeUser, publish, stepTo } from './harness.mjs';
 
 const db = await boot();
 const results = [];
@@ -31,8 +31,10 @@ async function fails(desc, fn, pattern) {
 const one = async (sql, params = []) => (await db.query(sql, params)).rows[0];
 const points = async (user, action) => (await one(`select coalesce(sum(points),0)::int n from point_events where user_id=$1 ${action ? 'and action=$2' : ''}`, action ? [user, action] : [user])).n;
 const notes = async (user) => (await db.query(`select kind, title, body, link from notifications where user_id=$1 order by id`, [user])).rows;
-const nuevo = (who, title = 'Hoyo en la calle principal', anon = false, province = 'Distrito Nacional') => as(db, who,
+const nuevoSinAprobar = (who, title = 'Hoyo en la calle principal', anon = false, province = 'Distrito Nacional') => as(db, who,
   `insert into reports (title, description, category, latitude, longitude, province, municipality, sector, is_anonymous) values ($1, 'Un hoyo muy grande frente a la escuela', 'baches', 18.48, -69.93, $2, 'Distrito Nacional', 'Gazcue', $3) returning id`, [title, province, anon]).then((r) => r.rows[0].id);
+// Flujo de aprobación: el reporte nace "En revisión" y la administración lo publica.
+const nuevo = (...args) => nuevoSinAprobar(...args).then(async (res) => { await publish(db, typeof res === 'string' ? res : res.rows[0].id); return res; });
 
 const admin = await makeUser(db, 'Ana Admin', { role: 'administrator' });
 const autor = await makeUser(db, 'Carlos Autor', { province: 'Distrito Nacional' });
@@ -57,7 +59,8 @@ await ok('Permite "cálculo" y "ridículo" (contienen "culo" dentro)', () => com
 await ok('Permite "computadora", "disputa" y "laptop HP"', () => comentar(volun, 'Se dañó la computadora HP en la disputa'));
 await ok('Permite números y direcciones: "calle 5 #10"', () => comentar(ong, 'Calle 5 #10, esquina 4'));
 await fails('Bloquea groserías en el título del reporte', () => nuevo(vecina, 'Carajo, otra vez este hoyo'), 'lenguaje ofensivo');
-await fails('Bloquea groserías al editar el reporte', () => as(db, autor, `select update_own_report($1, 'Hoyo en la calle', 'Esa verga de hoyo', 'baches', null, null, null)`, [R]), 'lenguaje ofensivo');
+// Se edita uno que aún espera aprobación (uno publicado ya no se puede editar).
+await fails('Bloquea groserías al editar el reporte', async () => as(db, autor, `select update_own_report($1, 'Hoyo en la calle', 'Esa verga de hoyo', 'baches', null, null, null)`, [await nuevoSinAprobar(autor, 'Reporte para editar')]), 'lenguaje ofensivo');
 const C1 = (await comentar(vecina, 'Comentario normal')).rows[0].id;
 await fails('Bloquea groserías al editar un comentario', () => as(db, vecina, `select edit_report_comment($1, 'pendejo')`, [C1]), 'lenguaje ofensivo');
 await fails('Bloquea groserías en la biografía', () => as(db, vecina, `update profiles set bio='soy un cabron' where id=$1`, [vecina]), 'lenguaje ofensivo');
@@ -71,11 +74,14 @@ await fails('Sin sesión no se puede usar el revisor', () => as(db, null, `selec
 
 // ================================================================ RF-36 notificaciones
 sec('RF-36 · Centro de notificaciones');
-await as(db, vecina, `select toggle_report_support($1)`, [R]);
-await as(db, volun, `select toggle_report_volunteer($1)`, [R]);
+// Flujo nuevo: la institución cambia el estado al resolver un reporte ya aprobado (se usa uno aparte para no cerrar R).
+const RN = await nuevo(autor, 'Farola apagada en la esquina');
+await as(db, vecina, `select toggle_report_support($1)`, [RN]);
+await as(db, volun, `select toggle_report_volunteer($1)`, [RN]);
+await as(db, inst, `insert into report_evidence (report_id, path, mime_type, size_bytes) values ($1, $1 || '/evidencia/n.webp', 'image/webp', 100)`, [RN]);
 await db.query(`delete from notifications`);
-await stepTo(db, inst, R, 'en_proceso', 'Brigada asignada');
-await ok('El autor recibe aviso del cambio de estado (con la nota)', () => notes(autor), (n) => n.some((x) => x.kind === 'estado' && x.title.includes('En proceso') && x.body.includes('Brigada asignada') && x.link === `/reporte/${R}`) ? null : JSON.stringify(n));
+await stepTo(db, inst, RN, 'resuelto', 'Brigada asignada');
+await ok('El autor recibe aviso del cambio de estado (con la nota)', () => notes(autor), (n) => n.some((x) => x.kind === 'estado' && /resuelto/i.test(x.title) && x.body.includes('Brigada asignada') && x.link === `/reporte/${RN}`) ? null : JSON.stringify(n));
 await ok('Quien apoyó recibe "Un reporte que sigues…"', () => notes(vecina), (n) => n.some((x) => x.title.startsWith('Un reporte que sigues')) ? null : JSON.stringify(n));
 await ok('Quien se sumó también recibe el aviso', () => notes(volun), (n) => n.some((x) => x.title.startsWith('Un reporte que sigues')) ? null : JSON.stringify(n));
 await ok('La institución que hizo el cambio NO se avisa a sí misma', () => notes(inst), (n) => n.length === 0 ? null : JSON.stringify(n));
@@ -143,12 +149,13 @@ await as(db, P, `select toggle_report_volunteer($1)`, [R]);
 await ok('Retirarse quita los 5', () => points(P, 'voluntariado'), (n) => n === 0 ? null : n);
 await as(db, admin, `select set_report_status($1, 'rechazado', 'Duplicado')`, [RP]);
 await ok('Si su reporte es rechazado, pierde los 10 (contra reportes falsos)', () => points(P, 'reporte'), (n) => n === 0 ? null : n);
-await as(db, admin, `select set_report_status($1, 'reportado', 'Error')`, [RP]);
+await as(db, admin, `select set_report_status($1, 'en_revision', 'Error')`, [RP]);
 await ok('Si se restaura, los recupera', () => points(P, 'reporte'), (n) => n === 10 ? null : n);
 await as(db, inst, `insert into report_evidence (report_id, path, mime_type, size_bytes) values ($1, $1 || '/evidencia/e.webp', 'image/webp', 100)`, [RP]);
 await stepTo(db, inst, RP, 'resuelto', 'Arreglado');
 await ok('Reporte resuelto: +20 al autor', () => points(P, 'reporte_resuelto'), (n) => n === 20 ? null : n);
-await ok('…y +15 a la institución que lo resolvió', () => points(inst, 'solucion'), (n) => n === 15 ? null : n);
+// 30 = 15 por este reporte + 15 por el de la sección de notificaciones, que también resolvió.
+await ok('…y +15 a la institución que lo resolvió', () => points(inst, 'solucion'), (n) => n === 30 ? null : n);
 await ok('…y la medalla "Problema resuelto"', () => one(`select count(*)::int n from user_badges where user_id=$1 and badge='problema_resuelto'`, [P]), (r) => r.n === 1 ? null : 'no');
 const E2 = (await as(db, ong, `insert into community_events (title, description, starts_at, ends_at, location_name, capacity) values ('Siembra de arboles', 'Traer agua y gorra', now() + interval '1 hour', now() + interval '4 hours', 'Parque', 10) returning id`)).rows[0].id;
 await as(db, P, `select toggle_event_registration($1)`, [E2]);
@@ -170,11 +177,12 @@ const R10 = [];
 for (let i = 0; i < 10; i++) R10.push(await nuevo(vecina, `Reporte numero ${i} de prueba`));
 await ok('10 reportes → medalla "Reportero comunitario"', () => one(`select count(*)::int n from user_badges where user_id=$1 and badge='reportero'`, [vecina]), (r) => r.n === 1 ? null : 'no');
 await ok('Niveles: 0 Vecino, 50 Colaborador, 150 Activista, 400 Líder, 1000 Héroe', () => as(db, null, `select (select name from level_info(0)) a, (select name from level_info(149)) b, (select name from level_info(150)) c, (select name from level_info(999)) d, (select name from level_info(5000)) e`), (r) => { const x = r.rows[0]; return x.a === 'Vecino' && x.b === 'Colaborador' && x.c === 'Activista' && x.d === 'Líder comunitario' && x.e === 'Héroe del barrio' ? null : JSON.stringify(x); });
-const RD = await nuevo(otra, 'Reporte que se va a borrar');
-await as(db, vecina, `select toggle_report_support($1)`, [RD]);
-const before = await points(vecina, 'apoyo');
+// Flujo nuevo: el autor solo puede borrar mientras espera aprobación (todavía nadie lo puede apoyar).
+const RD = await nuevoSinAprobar(otra, 'Reporte que se va a borrar');
+const before = await points(otra, 'reporte');
 await as(db, otra, `select delete_own_report($1)`, [RD]);
-await ok('Eliminar un reporte quita sus puntos al autor y a quien lo apoyó', async () => [await points(otra, 'reporte'), await points(vecina, 'apoyo'), before], ([a, b, c]) => a === 0 && b === c - 1 ? null : JSON.stringify([a, b, c]));
+await ok('Eliminar un reporte quita sus puntos al autor', async () => [await points(otra, 'reporte'), before], ([a, b]) => a === b - 10 ? null : JSON.stringify([a, b]));
+await fails('Un reporte ya publicado no lo puede borrar el autor', async () => { const id = await nuevo(otra, 'Reporte publicado que no se borra'); return as(db, otra, `select delete_own_report($1)`, [id]); }, 'Ya no puedes eliminar');
 
 // ================================================================ RF-38 ranking
 sec('RF-38 · Ranking');
@@ -221,7 +229,7 @@ await ok('…y el autor pierde los puntos de ese reporte', async () => (await on
 await fails('No se puede resolver dos veces', () => as(db, admin, `select resolve_flags('report', $1, false, null)`, [RF]), 'No hay denuncias pendientes');
 const RG = await nuevo(autor, 'Reporte bueno denunciado por error');
 await as(db, otra, `select flag_content('report', $1, 'falso', null)`, [RG]);
-await ok('Descartar: el contenido queda intacto', async () => { await as(db, admin, `select resolve_flags('report', $1, false, null)`, [RG]); return [await one(`select status from reports where id=$1`, [RG]), await one(`select status from content_flags where target_id=$1`, [RG])]; }, ([r, f]) => r.status === 'reportado' && f.status === 'descartada' ? null : JSON.stringify([r, f]));
+await ok('Descartar: el contenido queda intacto', async () => { await as(db, admin, `select resolve_flags('report', $1, false, null)`, [RG]); return [await one(`select status from reports where id=$1`, [RG]), await one(`select status from content_flags where target_id=$1`, [RG])]; }, ([r, f]) => r.status === 'en_proceso' && f.status === 'descartada' ? null : JSON.stringify([r, f]));
 const E3 = (await as(db, ong, `insert into community_events (title, description, starts_at, ends_at, location_name) values ('Jornada sospechosa', 'Detalles por WhatsApp', now() + interval '3 days', now() + interval '3 days 2 hours', 'Lugar') returning id`)).rows[0].id;
 await as(db, vecina, `select flag_content('event', $1, 'falso', null)`, [E3]);
 await ok('Atender una jornada: se cancela y avisa a quien la organizó', async () => { await as(db, admin, `select resolve_flags('event', $1, true, 'Información falsa')`, [E3]); return [await one(`select status from community_events where id=$1`, [E3]), await notes(ong)]; }, ([e, n]) => e.status === 'cancelado' && n.some((x) => x.kind === 'moderacion') ? null : JSON.stringify([e, n]));
@@ -243,7 +251,7 @@ const rnd = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
 const pick = (arr) => arr[Math.floor(rnd() * arr.length)];
 const people = [autor, vecina, otra, volun, ong, inst, P, await makeUser(db, 'Zoe Zeta', { role: 'volunteer', province: 'Distrito Nacional' })];
 const pool = [R, RA];
-const okErrors = /Ya no puedes|propio|cerrado|voluntario|Ya denunciaste|límite|muy r|jurisdicci|Solo|ya está|resuelto|foto|participa|no existe|motivo|organizaci|administrador|No puedes|lenguaje ofensivo|permission denied|row-level security|No hay denuncias/i;
+const okErrors = /Ya no puedes|propio|cerrado|voluntario|Ya denunciaste|límite|muy r|jurisdicci|Solo|ya está|resuelto|foto|participa|no existe|motivo|organizaci|administrador|No puedes|lenguaje ofensivo|permission denied|row-level security|No hay denuncias|publicado|aprob|flujo|resolver/i;
 let unexpected = [];
 const errorStats = new Map();
 let actions = 0;

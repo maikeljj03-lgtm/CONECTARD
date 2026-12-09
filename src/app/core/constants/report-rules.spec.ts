@@ -14,8 +14,9 @@ describe('Reglas del ciclo de vida de los reportes (RF-15, RF-16, RF-17)', () =>
     expect(isReportEditable({ status: 'reportado', created_at: created }, at(24))).toBe(false);
   });
 
-  it('no se puede editar si una institución ya lo está atendiendo', () => {
-    expect(isReportEditable({ status: 'en_revision', created_at: created }, at(1))).toBe(false);
+  it('se puede editar mientras espera la aprobación, y no cuando ya lo están atendiendo', () => {
+    expect(isReportEditable({ status: 'en_revision', created_at: created }, at(1))).toBe(true);
+    expect(isReportEditable({ status: 'en_proceso', created_at: created }, at(1))).toBe(false);
     expect(editableUntil({ status: 'resuelto', created_at: created })).toBeNull();
   });
 
@@ -26,21 +27,24 @@ describe('Reglas del ciclo de vida de los reportes (RF-15, RF-16, RF-17)', () =>
     expect(editTimeLeft(report, at(25))).toBeNull();
   });
 
-  it('la institución solo puede avanzar un estado a la vez', () => {
-    expect(allowedNextStatuses('institution', 'reportado')).toEqual(['en_revision']);
-    expect(allowedNextStatuses('institution', 'en_revision')).toEqual(['en_proceso']);
+  it('la institución solo registra la resolución de lo que ya aprobó la administración', () => {
+    expect(allowedNextStatuses('institution', 'reportado')).toEqual([]);
+    expect(allowedNextStatuses('institution', 'en_revision')).toEqual([]);
     expect(allowedNextStatuses('institution', 'en_proceso')).toEqual(['resuelto']);
     expect(allowedNextStatuses('institution', 'resuelto')).toEqual([]);
   });
 
-  it('el administrador solo modera: rechazar o restaurar', () => {
+  it('la administración aprueba (publica y pasa a En proceso), rechaza o devuelve a revisión', () => {
+    expect(allowedNextStatuses('administrator', 'en_revision')).toEqual(['en_proceso', 'rechazado']);
+    expect(allowedNextStatuses('administrator', 'reportado')).toEqual(['en_proceso', 'rechazado']);
     expect(allowedNextStatuses('administrator', 'en_proceso')).toEqual(['rechazado']);
-    expect(allowedNextStatuses('administrator', 'rechazado')).toEqual(['reportado']);
+    expect(allowedNextStatuses('administrator', 'rechazado')).toEqual(['en_revision']);
+    expect(allowedNextStatuses('administrator', 'resuelto')).toEqual([]);
   });
 
-  it('la organización participante también respeta el orden del ciclo', () => {
+  it('la organización participante solo registra la resolución', () => {
     expect(allowedNextStatuses('organization', 'reportado')).toEqual([]);
-    expect(allowedNextStatuses('organization', 'en_revision')).toEqual(['en_proceso']);
+    expect(allowedNextStatuses('organization', 'en_revision')).toEqual([]);
     expect(allowedNextStatuses('organization', 'en_proceso')).toEqual(['resuelto']);
     expect(allowedNextStatuses('organization', 'resuelto')).toEqual([]);
   });

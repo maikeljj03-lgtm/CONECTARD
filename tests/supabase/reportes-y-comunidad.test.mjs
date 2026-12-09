@@ -1,6 +1,6 @@
 // Prueba de TODOS los flujos de ConectaRD contra la base de datos real (setup-completo.sql),
 // con un usuario de cada rol. Cada caso indica si debe funcionar (ok) o bloquearse (falla).
-import { as, boot, makeUser, stepTo } from './harness.mjs';
+import { as, boot, makeUser, publish } from './harness.mjs';
 
 const db = await boot();
 const results = [];
@@ -100,20 +100,19 @@ await ok('El administrador lista usuarios con su correo', () => as(db, admin, `s
 // ------------------------------------------------------------------ reportes
 sec('Reportes (RF-07 a RF-15)');
 const nuevo = (who, extra = '') => as(db, who, `insert into reports (title, description, category, latitude, longitude, province, municipality, sector, is_anonymous) values ('Hoyo en la calle principal', 'Un hoyo muy grande frente a la escuela', 'baches', 18.48, -69.93, 'Distrito Nacional', 'Distrito Nacional', 'Gazcue', ${extra || 'false'}) returning *`);
-const rep = await ok('Ciudadano crea un reporte', () => nuevo(autor), (r) => r.rows[0]?.status === 'reportado' ? null : 'estado raro');
+const rep = await ok('Ciudadano crea un reporte', () => nuevo(autor), (r) => r.rows[0]?.status === 'en_revision' ? null : 'estado raro');
 const R = rep.rows[0].id;
 const anonRep = (await nuevo(autor, 'true')).rows[0].id;
 await fails('Sin sesión no se pueden crear reportes', () => nuevo(null), 'permission denied');
 await fails('No se puede crear un reporte ya "resuelto"', () => as(db, autor, `insert into reports (title, description, category, latitude, longitude, status) values ('Titulo valido', 'Descripcion valida', 'otros', 18.5, -69.9, 'resuelto')`), 'permission denied');
 await fails('Coordenadas fuera de RD se rechazan', () => as(db, autor, `insert into reports (title, description, category, latitude, longitude) values ('Titulo valido', 'Descripcion valida', 'otros', 40, -3)`), 'check');
 await fails('Categoría inexistente se rechaza', () => as(db, autor, `insert into reports (title, description, category, latitude, longitude) values ('Titulo valido', 'Descripcion valida', 'drogas', 18.5, -69.9)`), 'check');
-await ok('Sin sesión SÍ se ven los reportes públicos', () => as(db, null, `select * from public_reports`), (r) => r.rows.length === 2 ? null : `ve ${r.rows.length}`);
-await ok('El reporte anónimo no muestra autor ni foto', () => as(db, vecina, `select author_name, author_avatar_url, is_mine from public_reports where id=$1`, [anonRep]), (r) => r.rows[0].author_name === null && !r.rows[0].is_mine ? null : JSON.stringify(r.rows[0]));
-await ok('La vista pública nunca expone author_id', () => one(`select count(*)::int n from information_schema.columns where table_name='public_reports' and column_name='author_id'`), (r) => r.n === 0 ? null : 'expone author_id');
-await ok('El autor ve "is_mine" en su reporte anónimo', () => as(db, autor, `select is_mine from public_reports where id=$1`, [anonRep]), (r) => r.rows[0].is_mine === true ? null : 'false');
-await ok('Otro usuario NO lee la tabla reports (con author_id)', () => as(db, vecina, `select * from reports where id=$1`, [R]), (r) => r.rows.length === 0 ? null : 'la lee');
-await ok('El historial registra la creación sin revelar al autor', () => as(db, null, `select actor_name, to_status from public_report_history where report_id=$1`, [anonRep]), (r) => r.rows.length === 1 && r.rows[0].actor_name === null ? null : JSON.stringify(r.rows));
-await ok('Búsqueda sin tildes (search_key) encuentra "escuela" y "gazcue"', () => as(db, null, `select id from public_reports where search_key ilike '%gazcue%' and search_key ilike '%escuela%'`), (r) => r.rows.length === 2 ? null : `filas ${r.rows.length}`);
+// Flujo de aprobación: el reporte nace "En revisión" y es privado hasta que la administración lo acepta.
+await ok('Mientras espera aprobación NO es público', () => as(db, null, `select * from public_reports`), (r) => r.rows.length === 0 ? null : `ve ${r.rows.length}`);
+await ok('Otro usuario tampoco lo ve', () => as(db, vecina, `select id from public_reports where id=$1`, [R]), (r) => r.rows.length === 0 ? null : 'lo ve');
+await ok('El autor sí ve su reporte pendiente', () => as(db, autor, `select is_mine, status from public_reports where id=$1`, [R]), (r) => r.rows[0]?.is_mine === true && r.rows[0]?.status === 'en_revision' ? null : JSON.stringify(r.rows));
+await fails('Nadie lo apoya antes de aprobarlo', () => as(db, vecina, `select toggle_report_support($1)`, [R]), 'aún no está publicado');
+await fails('Nadie lo comenta antes de aprobarlo', () => as(db, vecina, `select add_report_comment($1, 'hola', null)`, [R]), 'aún no está publicado');
 await ok('El autor edita su reporte (RF-15)', () => as(db, autor, `select * from update_own_report($1, 'Hoyo enorme en la calle', 'Un hoyo muy grande frente a la escuela', 'baches', 'Frente al colmado', 'Gazcue', false)`, [R]), (r) => r.rows[0].title === 'Hoyo enorme en la calle' ? null : 'no cambió');
 await fails('Otro usuario NO puede editarlo', () => as(db, vecina, `select update_own_report($1, 'Titulo cambiado', 'Descripcion cambiada', 'baches', null, null, null)`, [R]), 'Ya no puedes editar');
 await fails('Editar con título corto se rechaza', () => as(db, autor, `select update_own_report($1, 'Hoy', 'Descripcion valida', 'baches', null, null, null)`, [R]), 'check');
@@ -126,27 +125,44 @@ await ok('Subida al almacenamiento: el autor en la carpeta del reporte', () => a
 await fails('Subida al almacenamiento: otro usuario no', () => as(db, vecina, `insert into storage.objects (bucket_id, name) values ('report-media', $1 || '/x.webp')`, [R]), 'row-level security');
 for (let i = 1; i < 5; i++) await as(db, autor, `insert into report_media (report_id, path, kind, mime_type, size_bytes, position) values ($1, $1 || '/${i}-x.webp', 'image', 'image/webp', 1000, ${i})`, [R]);
 await fails('Máximo 5 archivos por reporte', () => as(db, autor, `insert into report_media (report_id, path, kind, mime_type, size_bytes, position) values ($1, $1 || '/9-x.webp', 'image', 'image/webp', 1000, 4)`, [R]), 'como m');
-await ok('La vista pública muestra portada y número de archivos', () => as(db, null, `select cover_path, media_count from public_reports where id=$1`, [R]), (r) => r.rows[0].media_count === 5 && r.rows[0].cover_path?.endsWith('0-a.webp') ? null : JSON.stringify(r.rows[0]));
 await fails('Video de más de 60 s se rechaza', () => as(db, autor, `insert into report_media (report_id, path, kind, mime_type, size_bytes, duration_seconds) values ($1, $1 || '/v.mp4', 'video', 'video/mp4', 1000, 90)`, [anonRep]), 'check');
+
+sec('Aprobación de la administración');
+await fails('Un ciudadano NO aprueba reportes', () => as(db, vecina, `select set_report_status($1, 'en_proceso', null)`, [R]), 'Solo administraci');
+await fails('El autor NO aprueba su propio reporte', () => as(db, autor, `select set_report_status($1, 'en_proceso', null)`, [R]), 'Solo puedes confirmar');
+await fails('Una institución NO aprueba reportes', () => as(db, inst, `select set_report_status($1, 'en_proceso', null)`, [R]), 'después de que administración');
+await ok('La administración lo acepta y lo publica (pasa a "En proceso")', () => as(db, admin, `select set_report_status($1, 'en_proceso', 'Aprobado')`, [R]));
+await publish(db, anonRep);
+await ok('El autor recibe el aviso de que fue aprobado', () => one(`select count(*)::int n from notifications where user_id=$1 and kind='estado' and link=$2`, [autor, `/reporte/${R}`]), (r) => r.n >= 1 ? null : 'sin aviso');
+await fails('Ya publicado, el autor NO lo puede editar', () => as(db, autor, `select update_own_report($1, 'Titulo cambiado', 'Descripcion cambiada', 'baches', null, null, null)`, [R]), 'Ya no puedes editar');
+await fails('Ya publicado, el autor NO sube más fotos', () => as(db, autor, `insert into report_media (report_id, path, kind, mime_type, size_bytes, position) values ($1, $1 || '/8-x.webp', 'image', 'image/webp', 1000, 3)`, [anonRep]), 'row-level security');
+await ok('Sin sesión SÍ se ven los reportes públicos', () => as(db, null, `select * from public_reports`), (r) => r.rows.length === 2 ? null : `ve ${r.rows.length}`);
+await ok('El reporte anónimo no muestra autor ni foto', () => as(db, vecina, `select author_name, author_avatar_url, is_mine from public_reports where id=$1`, [anonRep]), (r) => r.rows[0].author_name === null && !r.rows[0].is_mine ? null : JSON.stringify(r.rows[0]));
+await ok('La vista pública nunca expone author_id', () => one(`select count(*)::int n from information_schema.columns where table_name='public_reports' and column_name='author_id'`), (r) => r.n === 0 ? null : 'expone author_id');
+await ok('El autor ve "is_mine" en su reporte anónimo', () => as(db, autor, `select is_mine from public_reports where id=$1`, [anonRep]), (r) => r.rows[0].is_mine === true ? null : 'false');
+await ok('Otro usuario NO lee la tabla reports (con author_id)', () => as(db, vecina, `select * from reports where id=$1`, [R]), (r) => r.rows.length === 0 ? null : 'la lee');
+await ok('El historial registra la creación sin revelar al autor', () => as(db, null, `select actor_name, to_status from public_report_history where report_id=$1`, [anonRep]), (r) => r.rows.length === 2 && r.rows[0].to_status === 'en_revision' && r.rows[0].actor_name === null ? null : JSON.stringify(r.rows));
+await ok('Búsqueda sin tildes (search_key) encuentra "escuela" y "gazcue"', () => as(db, null, `select id from public_reports where search_key ilike '%gazcue%' and search_key ilike '%escuela%'`), (r) => r.rows.length === 2 ? null : `filas ${r.rows.length}`);
+await ok('La vista pública muestra portada y número de archivos', () => as(db, null, `select cover_path, media_count from public_reports where id=$1`, [R]), (r) => r.rows[0].media_count === 5 && r.rows[0].cover_path?.endsWith('0-a.webp') ? null : JSON.stringify(r.rows[0]));
 
 // ------------------------------------------------------------------ estados
 sec('Estados, historial y antes/después (RF-16, RF-17)');
-await fails('Un ciudadano NO cambia estados', () => as(db, vecina, `select set_report_status($1, 'en_revision', null)`, [R]), 'Solo la instituci');
-await fails('Institución de OTRA provincia NO lo puede tocar', () => as(db, instSantiago, `select set_report_status($1, 'en_revision', null)`, [R]), 'jurisdicci');
-await ok('Institución de la provincia lo pasa a "En revisión" con nota', () => as(db, inst, `select set_report_status($1, 'en_revision', 'Vamos a evaluarlo')`, [R]));
-await fails('Con el reporte en revisión, el autor ya NO lo puede editar', () => as(db, autor, `select update_own_report($1, 'Titulo cambiado', 'Descripcion cambiada', 'baches', null, null, null)`, [R]), 'Ya no puedes editar');
-await fails('El administrador NO puede marcar "En proceso"', () => as(db, admin, `select set_report_status($1, 'en_proceso', null)`, [R]), 'solo puedes rechazar');
+await fails('Un ciudadano NO cambia estados', () => as(db, vecina, `select set_report_status($1, 'resuelto', null)`, [R]), 'Solo administraci');
+await fails('Institución de OTRA provincia NO lo puede tocar', () => as(db, instSantiago, `select set_report_status($1, 'resuelto', null)`, [R]), 'jurisdicci');
+await fails('La institución NO lo devuelve a revisión', () => as(db, inst, `select set_report_status($1, 'en_revision', 'Vamos a evaluarlo')`, [R]), 'después de que administración');
+await fails('El administrador NO lo marca "Resuelto"', () => as(db, admin, `select set_report_status($1, 'resuelto', null)`, [R]), 'administrador puedes');
 await fails('Rechazar sin motivo no se permite', () => as(db, admin, `select set_report_status($1, 'rechazado', null)`, [R]), 'motivo');
 await ok('El administrador rechaza con motivo', () => as(db, admin, `select set_report_status($1, 'rechazado', 'Duplicado')`, [R]));
-await ok('…y lo restaura', () => as(db, admin, `select set_report_status($1, 'reportado', 'Error de moderación')`, [R]));
+await fails('Rechazado, desaparece de la vista pública', () => as(db, null, `select id from public_reports where id=$1`, [R]).then((r) => { if (r.rows.length) return r; throw new Error('oculto'); }), 'oculto');
+await ok('…y lo devuelve a revisión', () => as(db, admin, `select set_report_status($1, 'en_revision', 'Error de moderación')`, [R]));
+await ok('…y lo vuelve a aprobar', () => as(db, admin, `select set_report_status($1, 'en_proceso', null)`, [R]));
 await fails('Marcar "Resuelto" sin foto de evidencia no se permite', () => as(db, inst, `select set_report_status($1, 'resuelto', null)`, [R]), 'foto');
 await ok('La institución sube la foto del después', () => as(db, inst, `insert into report_evidence (report_id, path, mime_type, size_bytes) values ($1, $1 || '/evidencia/d.webp', 'image/webp', 900) returning id`, [R]), (r) => r.rows.length ? null : 'no');
 await ok('La institución puede subir el archivo al almacenamiento (carpeta evidencia)', () => as(db, inst, `insert into storage.objects (bucket_id, name, owner_id) values ('report-media', $1 || '/evidencia/d.webp', $2) returning id`, [R, inst]), (r) => r.rows.length ? null : 'no');
 await fails('El autor NO puede subir evidencia', () => as(db, autor, `insert into report_evidence (report_id, path, mime_type, size_bytes) values ($1, $1 || '/evidencia/e.webp', 'image/webp', 900)`, [R]), 'row-level security');
-await fails('No se puede saltar de "Reportado" a "Resuelto" (debe ir en orden)', () => as(db, inst, `select set_report_status($1, 'resuelto', 'Reparado')`, [R]), 'avanzar en orden');
-await ok('Ahora sí lo marca "Resuelto", pasando por cada estado', () => stepTo(db, inst, R, 'resuelto', 'Reparado'));
+await ok('Con la foto, la institución lo marca "Resuelto"', () => as(db, inst, `select set_report_status($1, 'resuelto', 'Reparado')`, [R]));
 await ok('El historial público muestra cada cambio, quién y la nota', () => as(db, null, `select from_status, to_status, actor_name, note from public_report_history where report_id=$1 order by id`, [R]),
-  (r) => r.rows.length === 7 && r.rows.at(-1).to_status === 'resuelto' && r.rows[1].actor_name === 'Ayuntamiento DN' && r.rows[2].actor_name === 'Moderación de ConectaRD' && r.rows[1].note === 'Vamos a evaluarlo' ? null : JSON.stringify(r.rows));
+  (r) => r.rows.length === 6 && r.rows.map((x) => x.to_status).join() === 'en_revision,en_proceso,rechazado,en_revision,en_proceso,resuelto' && r.rows[1].actor_name === 'Moderación de ConectaRD' && r.rows[1].note === 'Aprobado' && r.rows.at(-1).actor_name === 'Ayuntamiento DN' && r.rows.at(-1).note === 'Reparado' ? null : JSON.stringify(r.rows));
 await fails('Nadie puede borrar el historial (ni leer la tabla directa)', () => as(db, admin, `delete from report_status_history`), 'permission denied');
 await ok('Se enviaron avisos en vivo (realtime) solo con el id', () => one(`select count(*)::int n, bool_and(payload ? 'id' and not payload ? 'author_id') limpio from realtime.messages where topic='public-reports'`), (r) => r.n > 5 && r.limpio ? null : JSON.stringify(r));
 await ok('Evidencia visible al público sin quién la subió', () => as(db, null, `select id, path from report_evidence where report_id=$1`, [R]), (r) => r.rows.length === 1 ? null : 'no');
@@ -155,6 +171,7 @@ await fails('El público NO puede ver quién subió la evidencia', () => as(db, 
 // ------------------------------------------------------------------ comunidad
 sec('Me afecta, comentarios y voluntarios (RF-23 a RF-26)');
 const R2 = (await nuevo(autor)).rows[0].id;
+await publish(db, R2);
 await fails('El autor NO apoya su propio reporte', () => as(db, autor, `select toggle_report_support($1)`, [R2]), 'propio');
 await ok('Otra persona marca "Me afecta"', () => as(db, vecina, `select toggle_report_support($1) v`, [R2]), (r) => r.rows[0].v === true ? null : 'false');
 await ok('El contador y "supported_by_me" se ven en la vista', () => as(db, vecina, `select support_count, supported_by_me from public_reports where id=$1`, [R2]), (r) => r.rows[0].support_count === 1 && r.rows[0].supported_by_me ? null : JSON.stringify(r.rows[0]));
@@ -179,8 +196,6 @@ await fails('Un ciudadano NO puede "Sumarme"', () => as(db, vecina, `select togg
 await ok('Un voluntario se suma', () => as(db, volun, `select toggle_report_volunteer($1) v`, [R2]), (r) => r.rows[0].v ? null : 'false');
 await ok('Una ONG se suma', () => as(db, ong2, `select toggle_report_volunteer($1) v`, [R2]), (r) => r.rows[0].v ? null : 'false');
 await ok('La lista pública de voluntarios los muestra', () => as(db, null, `select name, role from public_report_volunteers where report_id=$1 order by created_at`, [R2]), (r) => r.rows.length === 2 ? null : `filas ${r.rows.length}`);
-await stepTo(db, inst, R2, 'en_revision');
-await ok('La ONG participante marca "En proceso"', () => as(db, ong2, `select set_report_status($1, 'en_proceso', null)`, [R2]));
 await fails('La ONG participante NO puede rechazar', () => as(db, ong2, `select set_report_status($1, 'rechazado', 'x')`, [R2]), 'organizaci');
 await fails('Una ONG que NO participa no lo toca', () => as(db, ong, `select set_report_status($1, 'resuelto', null)`, [R2]), 'participa');
 await ok('La ONG participante puede subir evidencia', () => as(db, ong2, `insert into report_evidence (report_id, path, mime_type, size_bytes) values ($1, $1 || '/evidencia/o.webp', 'image/webp', 900) returning id`, [R2]), (r) => r.rows.length ? null : 'no');
@@ -230,7 +245,7 @@ await ok('La lista "Las mías" (is_organizer / is_registered) funciona', () => a
 sec('Insumos y donaciones (RF-29, RF-30)');
 await fails('Un ciudadano NO pide insumos', () => as(db, vecina, `insert into resource_requests (report_id, item, quantity, unit) values ($1, 'Cemento', 10, 'sacos')`, [R2]), 'row-level security');
 await ok('Una ONG pide insumos', () => as(db, ong, `insert into resource_requests (report_id, item, quantity, unit) values ($1, 'Cemento', 10, 'sacos')`, [R2]));
-await fails('No se piden insumos para un reporte resuelto', () => as(db, ong, `insert into resource_requests (report_id, item, quantity, unit) values ($1, 'Cemento', 10, 'sacos')`, [R]), 'row-level security');
+await fails('No se piden insumos para un reporte sin aprobar', async () => as(db, ong, `insert into resource_requests (report_id, item, quantity, unit) values ($1, 'Cemento', 10, 'sacos')`, [(await nuevo(vecina)).rows[0].id]), 'row-level security');
 const Q = (await one(`select id from resource_requests where item='Cemento'`))?.id ?? '00000000-0000-4000-8000-000000000000';
 await fails('Otro NO registra donaciones de esa solicitud', () => as(db, ong2, `insert into resource_donations (request_id, quantity) values ($1, 5)`, [Q]), 'row-level security');
 await fails('No se registra una donación con fecha futura', () => as(db, ong, `insert into resource_donations (request_id, quantity, received_on) values ($1, 5, current_date + 3)`, [Q]), 'row-level security');
@@ -246,11 +261,12 @@ await fails('Otro NO cierra la solicitud (0 filas)', () => as(db, ong2, `update 
 
 // ------------------------------------------------------------------ eliminar
 sec('Eliminar reporte propio (RF-15) y cascadas');
+// Flujo nuevo: el autor solo borra mientras espera aprobación; uno publicado (con apoyos) ya no se borra.
 const R3 = (await nuevo(vecina)).rows[0].id;
-await as(db, autor, `select toggle_report_support($1)`, [R3]);
-await as(db, autor, `select add_report_comment($1, 'comentario', null)`, [R3]);
+await as(db, vecina, `insert into report_media (report_id, path, kind, mime_type, size_bytes, position) values ($1, $1 || '/0-a.webp', 'image', 'image/webp', 1000, 0)`, [R3]);
 await fails('Otro NO elimina mi reporte', () => as(db, autor, `select delete_own_report($1)`, [R3]), 'Ya no puedes eliminar');
-await ok('Elimino mi reporte con apoyos y comentarios (cascada)', async () => { await as(db, vecina, `select delete_own_report($1)`, [R3]); return one(`select (select count(*) from report_supports where report_id=$1)::int s, (select count(*) from report_comments where report_id=$1)::int c, (select count(*) from report_status_history where report_id=$1)::int h`, [R3]); }, (r) => r.s + r.c + r.h === 0 ? null : JSON.stringify(r));
+await ok('Elimino mi reporte pendiente con sus fotos (cascada)', async () => { await as(db, vecina, `select delete_own_report($1)`, [R3]); return one(`select (select count(*) from report_media where report_id=$1)::int m, (select count(*) from report_status_history where report_id=$1)::int h, (select count(*) from reports where id=$1)::int r`, [R3]); }, (r) => r.m + r.h + r.r === 0 ? null : JSON.stringify(r));
+await fails('Uno ya publicado con apoyos NO se puede eliminar', async () => { const id = (await nuevo(vecina)).rows[0].id; await publish(db, id); await as(db, autor, `select toggle_report_support($1)`, [id]); return as(db, vecina, `select delete_own_report($1)`, [id]); }, 'Ya no puedes eliminar');
 await db.query(`update reports set created_at = now() - interval '25 hours' where id=$1`, [anonRep]);
 await fails('Pasadas 24 h ya no se puede eliminar', () => as(db, autor, `select delete_own_report($1)`, [anonRep]), 'Ya no puedes eliminar');
 
@@ -285,17 +301,18 @@ await ok('Un documento ya ENVIADO en una solicitud no se puede borrar', async ()
 }, (r) => r.rows.length === 0 ? null : 'lo borró');
 await ok('El autor de un reporte ANÓNIMO que pide insumos no revela su nombre', async () => {
   const rep2 = (await nuevo(ong, 'true')).rows[0].id;
+  await publish(db, rep2);
   await as(db, ong, `insert into resource_requests (report_id, item, quantity, unit) values ($1, 'Pintura', 2, 'galones')`, [rep2]);
   return as(db, vecina, `select requester_name, requester_role from public_resource_requests where report_id=$1`, [rep2]);
 }, (r) => r.rows[0] && r.rows[0].requester_name === null && r.rows[0].requester_role === null ? null : JSON.stringify(r.rows));
-await ok('El historial muestra el nombre de la ONG participante que cambió el estado', () => as(db, null, `select actor_name from public_report_history where report_id=$1 and to_status='en_proceso'`, [R2]), (r) => r.rows[0]?.actor_name === 'Otra ONG' ? null : JSON.stringify(r.rows));
+await ok('El historial muestra el nombre de la ONG participante que cambió el estado', async () => { await as(db, ong2, `select set_report_status($1, 'resuelto', 'Limpio')`, [R2]); return as(db, null, `select actor_name from public_report_history where report_id=$1 and to_status='resuelto'`, [R2]); }, (r) => r.rows[0]?.actor_name === 'Otra ONG' ? null : JSON.stringify(r.rows));
 await fails('Sin sesión no se ve el código de una jornada (función revocada)', () => as(db, null, `select event_checkin_code($1, false)`, [E]), 'permission denied');
 await fails('Un usuario NO puede llamar disparadores internos', () => as(db, vecina, `select enforce_resource_usage_limit()`), 'permission denied');
 await ok('Ciudadano y visitante siguen pudiendo leer todo lo público', async () => {
   const v = await as(db, null, `select (select count(*) from public_reports)::int a, (select count(*) from public_events)::int b, (select count(*) from public_report_comments)::int c, (select count(*) from public_resource_requests)::int d, (select count(*) from public_report_history)::int e, (select count(*) from public_report_volunteers)::int f`);
   return v.rows[0];
 }, (r) => Object.values(r).every((n) => n > 0) ? null : JSON.stringify(r));
-await ok('Funciones auxiliares de reportes también funcionan para ciudadanos sin error', () => as(db, vecina, `select report_status_of($1) s`, [R2]), (r) => r.rows[0].s === 'en_proceso' ? null : r.rows[0].s);
+await ok('Funciones auxiliares de reportes también funcionan para ciudadanos sin error', () => as(db, vecina, `select report_status_of($1) s`, [R2]), (r) => r.rows[0].s === 'resuelto' ? null : r.rows[0].s);
 
 // ------------------------------------------------------------------ resultado
 let current = '';

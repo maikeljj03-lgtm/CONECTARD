@@ -461,23 +461,10 @@ export class AuthPage implements OnInit, OnDestroy {
    * y todavía no enviaron sus documentos van a la verificación (RF-06).
    */
   private async goAfterLogin(): Promise<void> {
-    let target = '/inicio';
-    try {
-      const profile = await this.profiles.getMyProfile();
-      const wantsVerification = profile.requested_role === 'organization' || profile.requested_role === 'institution';
-      const alreadyVerified = ['organization', 'institution', 'administrator'].includes(profile.role);
-      if (wantsVerification && !alreadyVerified) {
-        const requests = await this.verification.getMyRequests();
-        const hasOpenRequest = requests.some((request) => request.status === 'pending' || request.status === 'approved');
-        if (!hasOpenRequest) target = '/verificacion?bienvenida=1';
-      }
-    } catch {
-      // Si no se puede consultar (p. ej. faltan migraciones), se va al inicio normal.
-    }
+    const target = (await this.verification.needsDocuments()) ? '/verificacion?bienvenida=1' : '/inicio';
     // Si venía de otra página (p. ej. el QR de una jornada), vuelve allí.
     const returnUrl = consumeReturnUrl();
-    if (returnUrl && target === '/inicio') target = returnUrl;
-    await this.router.navigateByUrl(target, { replaceUrl: true });
+    await this.router.navigateByUrl(returnUrl && target === '/inicio' ? returnUrl : target, { replaceUrl: true });
   }
 
   togglePassword(): void {

@@ -2,6 +2,7 @@ import { Capacitor } from '@capacitor/core';
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, UrlTree } from '@angular/router';
 import { AuthService } from '../services/auth.service';
+import { VerificationService } from '../services/verification.service';
 import { consumeReturnUrl } from '../utils/return-url';
 import { requireTrustedDevice } from './device-verification';
 
@@ -12,6 +13,7 @@ import { requireTrustedDevice } from './device-verification';
 export const sessionGuard: CanActivateFn = async (_route, state) => {
   const auth = inject(AuthService);
   const router = inject(Router);
+  const verificationService = inject(VerificationService);
   const isAuthCallback = state.url.includes('code=');
 
   // Si la red social rechaza el acceso, Supabase vuelve con ?error_description=...
@@ -35,6 +37,9 @@ export const sessionGuard: CanActivateFn = async (_route, state) => {
       if (isAuthCallback) {
         // La versión nativa confía el dispositivo en NativeAuthService; la web conserva el OTP.
         if (Capacitor.isNativePlatform()) auth.trustDevice(user.id);
+        // Cuenta nueva de Google que eligió organización o institución: se acaba de crear aquí y Google
+        // ya confirmó el correo, así que va directo a llenar sus datos para que la administración la apruebe.
+        else if (selectedGoogleRole === 'organization' || selectedGoogleRole === 'institution') auth.trustDevice(user.id);
       }
       const verification = await requireTrustedDevice(auth, router, user);
       if (verification) return verification;
@@ -42,9 +47,11 @@ export const sessionGuard: CanActivateFn = async (_route, state) => {
       // Al volver de Google (?code=...) se entra directo a la homepage.
       // Al volver de Google: a la página de origen (si la había) o al inicio.
       if (isAuthCallback) {
-        if (selectedGoogleRole === 'organization' || selectedGoogleRole === 'institution') {
-          return router.parseUrl('/verificacion?bienvenida=1');
-        }
+        // Igual que al entrar con correo: quien pidió ser organización o institución y aún no envió
+        // sus documentos va a la verificación (la primera vez y también en los siguientes ingresos).
+        const needsDocuments = selectedGoogleRole === 'organization' || selectedGoogleRole === 'institution'
+          || await verificationService.needsDocuments();
+        if (needsDocuments) return router.parseUrl('/verificacion?bienvenida=1');
         return router.parseUrl(consumeReturnUrl() ?? '/inicio');
       }
     }

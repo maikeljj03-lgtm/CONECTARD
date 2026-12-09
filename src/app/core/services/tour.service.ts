@@ -22,15 +22,25 @@ export interface TourStep {
 const PAGE = 'ion-router-outlet > .ion-page:not(.ion-page-hidden)';
 const DONE_KEY = 'conectard.tutorial.v1';
 const NEW_REPORT = '/reportes/nuevo';
+const MY_REPORTS = '/reportes/mios';
 
 /** Tutorial para cuentas nuevas: crea paso a paso el primer reporte. */
 export const TOUR_STEPS: readonly TourStep[] = [
   {
     id: 'empezar',
     title: 'Vamos a crear tu primer reporte',
-    text: 'Toca el botón + para empezar.',
+    text: 'Toca «Reportar» para empezar.',
     path: '/inicio',
-    targets: [`${PAGE} app-bottom-nav .bottom-nav__report`, `${PAGE} app-topbar a[href="${NEW_REPORT}"]`],
+    targets: [`${PAGE} app-bottom-nav .bottom-nav__report`, `${PAGE} app-topbar a[href="${MY_REPORTS}"]`],
+    done: () => location.pathname === MY_REPORTS || location.pathname === NEW_REPORT,
+    skipTo: MY_REPORTS,
+  },
+  {
+    id: 'crear',
+    title: 'Aquí están tus reportes',
+    text: 'Desde aquí sigues cada uno. Toca «Crear reporte» para hacer el primero.',
+    path: MY_REPORTS,
+    targets: [`${PAGE} .my-reports__create`, `${PAGE} a[href="${NEW_REPORT}"]`],
     done: () => location.pathname === NEW_REPORT,
     skipTo: NEW_REPORT,
   },
@@ -82,7 +92,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   {
     id: 'listo',
     title: '¡Perfecto!',
-    text: 'Así se crea un reporte. Cuando cambie de estado te avisaremos en la campanita, y lo puedes seguir en «Mis reportes».',
+    text: 'Así se crea un reporte. La administración lo revisa y, cuando lo apruebe, se publica y te avisamos en la campanita. Lo puedes seguir en «Reportar».',
     targets: [],
   },
 ];
