@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ConectaRD · Diagrama de la base de datos</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; font-family: Arial, Helvetica, sans-serif; background: #f2f6f5; color: #182326; }
+  body { display: flex; flex-direction: column; }
+  header { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; padding: 12px 20px; background: #07383a; color: #fff; }
+  header h1 { margin: 0; font-size: 20px; }
+  header h1 span { color: #74e1d8; }
+  header p { margin: 0; color: #a8d9d5; font-size: 13px; }
+  .actions { margin-left: auto; display: flex; gap: 8px; align-items: center; }
+  .zoom-level { min-width: 52px; text-align: center; color: #a8d9d5; font-size: 13px; }
+  button { border: 0; border-radius: 999px; padding: 9px 16px; font-weight: bold; cursor: pointer; background: #009f98; color: #fff; font-size: 14px; }
+  button.ghost { background: transparent; border: 1px solid #74e1d8; color: #74e1d8; min-width: 42px; }
+  #stage { position: relative; flex: 1; overflow: hidden; cursor: grab; touch-action: none; }
+  #stage.dragging { cursor: grabbing; }
+  #diagram { margin: 0; width: 100%; height: 100%; }
+  #diagram svg { width: 100% !important; height: 100% !important; max-width: none !important; }
+  #loading { position: absolute; inset: 0; display: grid; place-items: center; color: #526466; font-size: 15px; }
+  footer { padding: 8px 20px; font-size: 12px; color: #526466; background: #ffffff; border-top: 1px solid #e1e9e7; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Conecta<span>RD</span> · Base de datos</h1>
+  <p>30 tablas · 52 relaciones · 6 vistas · 152 funciones · generado el 9 de diciembre de 2026 a las 5:02 a. m.</p>
+  <div class="actions">
+    <button class="ghost" onclick="zoomBy(1 / 1.4)" title="Alejar">−</button>
+    <span class="zoom-level" id="level">100%</span>
+    <button class="ghost" onclick="zoomBy(1.4)" title="Acercar">+</button>
+    <button class="ghost" onclick="fit()">Ver todo</button>
+    <button onclick="downloadSvg()">Descargar imagen (SVG)</button>
+  </div>
+</header>
+<div id="stage">
+  <div id="loading">Dibujando el diagrama…</div>
+  <pre class="mermaid" id="diagram">
+erDiagram
+  auth_users {
+    uuid id PK
+    text email
+  }
+  admin_audit_log {
+    bigint id PK
+    uuid actor_id FK
+    text actor_name
+    text action
+    text target_type
+    uuid target_id
+    text target_label
+    jsonb details
+    timestamptz created_at
+  }
+  ai_usage {
+    bigint id PK
+    uuid user_id FK
+    text feature
+    timestamptz created_at
+  }
+  alert_subscriptions {
+    uuid id PK
+    uuid user_id FK
+    text label
+    bytea latitude_enc
+    bytea longitude_enc
+    numeric cell_lat
+    numeric cell_lon
+    integer radius_m
+    text_array categories
+    boolean active
+    timestamptz created_at
+  }
+  blocked_terms {
+    text term PK
+  }
+  cadastral_zones {
+    bigint id PK
+    text name
+    text kind
+    text source
+    jsonb geometry
+    float8 min_lat
+    float8 max_lat
+    float8 min_lon
+    float8 max_lon
+    timestamptz created_at
+  }
+  certificates {
+    uuid id PK
+    text code UK
+    uuid user_id FK
+    text full_name
+    numeric hours
+    integer events
+    integer reports_helped
+    date first_activity
+    date last_activity
+    timestamptz issued_at
+  }
+  community_events {
+    uuid id PK
+    uuid organizer_id FK
+    text title
+    text description
+    timestamptz starts_at
+    timestamptz ends_at
+    text location_name
+    text province
+    text municipality
+    float8 latitude
+    float8 longitude
+    integer capacity
+    text status
+    text checkin_code
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  content_flags {
+    uuid id PK
+    text target_type UK
+    uuid target_id UK
+    uuid reporter_id FK,UK
+    text reason
+    text details
+    text status
+    text resolution_note
+    uuid reviewed_by FK
+    timestamptz reviewed_at
+    timestamptz created_at
+  }
+  event_attendees {
+    uuid event_id PK,FK
+    uuid user_id PK,FK
+    timestamptz registered_at
+    timestamptz checked_in_at
+    uuid checked_in_by FK
+  }
+  event_reports {
+    uuid event_id PK,FK
+    uuid report_id PK,FK
+  }
+  iot_devices {
+    uuid id PK
+    text name
+    uuid owner_id FK
+    text category
+    text metric
+    text unit
+    numeric threshold
+    text direction
+    float8 latitude
+    float8 longitude
+    text province
+    text municipality
+    text sector
+    text token_hash UK
+    boolean active
+    numeric last_value
+    timestamptz last_seen_at
+    timestamptz created_at
+  }
+  iot_readings {
+    bigint id PK
+    uuid device_id FK
+    numeric value
+    boolean over_limit
+    timestamptz created_at
+  }
+  media_flags {
+    bigint id PK
+    uuid media_id FK,UK
+    uuid report_id FK
+    text reason UK
+    uuid matched_media_id FK
+    uuid matched_report_id FK
+    smallint distance
+    timestamptz created_at
+  }
+  notifications {
+    bigint id PK
+    uuid user_id FK
+    text kind
+    text title
+    text body
+    text link
+    timestamptz read_at
+    timestamptz created_at
+  }
+  point_events {
+    bigint id PK
+    uuid user_id FK,UK
+    text action UK
+    integer points
+    uuid ref_id UK
+    timestamptz created_at
+  }
+  profiles {
+    uuid id PK,FK
+    text full_name
+    text avatar_url
+    text province
+    text municipality
+    text sector
+    text bio
+    text role
+    text requested_role
+    text verification_status
+    timestamptz created_at
+    timestamptz updated_at
+    text role_review_notes
+    timestamptz role_reviewed_at
+    uuid role_reviewed_by FK
+    boolean show_in_ranking
+    boolean weekly_digest
+    boolean is_blocked
+    text blocked_reason
+    timestamptz blocked_at
+    uuid blocked_by FK
+    text_array service_categories
+    boolean oauth_role_pending
+  }
+  push_subscriptions {
+    bigint id PK
+    uuid user_id FK
+    text endpoint UK
+    text p256dh
+    text auth
+    text user_agent
+    timestamptz created_at
+    timestamptz last_success_at
+    integer failures
+  }
+  report_comments {
+    uuid id PK
+    uuid report_id FK
+    uuid author_id FK
+    uuid parent_id FK
+    text body
+    timestamptz created_at
+    timestamptz edited_at
+    timestamptz deleted_at
+    uuid deleted_by FK
+  }
+  report_evidence {
+    uuid id PK
+    uuid report_id FK
+    text path UK
+    text mime_type
+    integer size_bytes
+    integer width
+    integer height
+    uuid uploaded_by FK
+    timestamptz created_at
+  }
+  report_media {
+    uuid id PK
+    uuid report_id FK
+    text path UK
+    text kind
+    text mime_type
+    integer size_bytes
+    integer width
+    integer height
+    numeric duration_seconds
+    smallint position
+    timestamptz created_at
+    text fingerprint
+    boolean camera_data
+  }
+  report_status_history {
+    bigint id PK
+    uuid report_id FK
+    text from_status
+    text to_status
+    text note
+    uuid changed_by FK
+    text changed_by_role
+    timestamptz created_at
+  }
+  report_supports {
+    uuid report_id PK,FK
+    uuid user_id PK,FK
+    timestamptz created_at
+  }
+  report_surveys {
+    uuid report_id PK,FK
+    uuid author_id FK
+    smallint rating
+    boolean solved
+    text comment
+    timestamptz created_at
+  }
+  report_volunteers {
+    uuid report_id PK,FK
+    uuid user_id PK,FK
+    timestamptz created_at
+  }
+  reports {
+    uuid id PK
+    uuid author_id FK
+    text title
+    text description
+    text category
+    float8 latitude
+    float8 longitude
+    text address
+    text province
+    text municipality
+    text sector
+    text status
+    boolean is_anonymous
+    timestamptz created_at
+    timestamptz updated_at
+    uuid assigned_institution_id FK
+    text assignment_mode
+    timestamptz assigned_at
+    uuid possible_duplicate_of FK
+    text duplicate_review
+    text source
+    text land_status
+    uuid sensor_device_id FK
+  }
+  resource_donations {
+    uuid id PK
+    uuid request_id FK
+    text donor_name
+    numeric quantity
+    text note
+    date received_on
+    uuid registered_by FK
+    timestamptz created_at
+  }
+  resource_requests {
+    uuid id PK
+    uuid report_id FK
+    uuid requester_id FK
+    text item
+    numeric quantity
+    text unit
+    text description
+    text status
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  resource_usages {
+    uuid id PK
+    uuid request_id FK
+    numeric quantity
+    text description
+    date used_on
+    text photo_path
+    uuid registered_by FK
+    timestamptz created_at
+  }
+  user_badges {
+    uuid user_id PK,FK
+    text badge PK
+    timestamptz earned_at
+  }
+  verification_requests {
+    uuid id PK
+    uuid user_id FK
+    text requested_role
+    text organization_name
+    text organization_type
+    text rnc
+    text contact_name
+    text contact_phone
+    text coverage_area
+    text_array document_paths
+    text status
+    text review_notes
+    uuid reviewed_by FK
+    timestamptz reviewed_at
+    timestamptz created_at
+    bytea contact_phone_enc
+    timestamptz admin_mailed_at
+    timestamptz result_mailed_at
+  }
+  profiles ||--o{ admin_audit_log : "actor_id"
+  profiles ||--o{ ai_usage : "user_id"
+  profiles ||--o{ alert_subscriptions : "user_id"
+  profiles ||--o{ certificates : "user_id"
+  profiles ||--o{ community_events : "organizer_id"
+  profiles ||--o{ content_flags : "reporter_id"
+  profiles ||--o{ content_flags : "reviewed_by"
+  profiles ||--o{ event_attendees : "checked_in_by"
+  community_events ||--o{ event_attendees : "event_id"
+  profiles ||--o{ event_attendees : "user_id"
+  community_events ||--o{ event_reports : "event_id"
+  reports ||--o{ event_reports : "report_id"
+  profiles ||--o{ iot_devices : "owner_id"
+  iot_devices ||--o{ iot_readings : "device_id"
+  report_media ||--o{ media_flags : "matched_media_id"
+  reports ||--o{ media_flags : "matched_report_id"
+  report_media ||--o{ media_flags : "media_id"
+  reports ||--o{ media_flags : "report_id"
+  profiles ||--o{ notifications : "user_id"
+  profiles ||--o{ point_events : "user_id"
+  profiles ||--o{ profiles : "blocked_by"
+  auth_users ||--o{ profiles : "id"
+  profiles ||--o{ profiles : "role_reviewed_by"
+  profiles ||--o{ push_subscriptions : "user_id"
+  profiles ||--o{ report_comments : "author_id"
+  profiles ||--o{ report_comments : "deleted_by"
+  report_comments ||--o{ report_comments : "parent_id"
+  reports ||--o{ report_comments : "report_id"
+  reports ||--o{ report_evidence : "report_id"
+  profiles ||--o{ report_evidence : "uploaded_by"
+  reports ||--o{ report_media : "report_id"
+  profiles ||--o{ report_status_history : "changed_by"
+  reports ||--o{ report_status_history : "report_id"
+  reports ||--o{ report_supports : "report_id"
+  profiles ||--o{ report_supports : "user_id"
+  profiles ||--o{ report_surveys : "author_id"
+  reports ||--o{ report_surveys : "report_id"
+  reports ||--o{ report_volunteers : "report_id"
+  profiles ||--o{ report_volunteers : "user_id"
+  profiles ||--o{ reports : "assigned_institution_id"
+  profiles ||--o{ reports : "author_id"
+  reports ||--o{ reports : "possible_duplicate_of"
+  iot_devices ||--o{ reports : "sensor_device_id"
+  profiles ||--o{ resource_donations : "registered_by"
+  resource_requests ||--o{ resource_donations : "request_id"
+  reports ||--o{ resource_requests : "report_id"
+  profiles ||--o{ resource_requests : "requester_id"
+  profiles ||--o{ resource_usages : "registered_by"
+  resource_requests ||--o{ resource_usages : "request_id"
+  profiles ||--o{ user_badges : "user_id"
+  profiles ||--o{ verification_requests : "reviewed_by"
+  profiles ||--o{ verification_requests : "user_id"
+</pre>
+</div>
+<footer>Rueda del ratón: acercar o alejar donde apuntas · Arrastrar: moverte · PK = clave principal · FK = enlace a otra tabla · UK = valor único · Vistas públicas: public_events, public_report_comments, public_report_history, public_report_volunteers, public_reports, public_resource_requests.</footer>
+<script type="module">
+  import mermaid from 'https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs';
+  mermaid.initialize({ startOnLoad: false, maxTextSize: 500000, maxEdges: 2000, theme: 'base',
+    themeVariables: { primaryColor: '#e6f4f2', primaryBorderColor: '#009f98', lineColor: '#07383a', fontFamily: 'Arial', fontSize: '18px' },
+    er: { useMaxWidth: false, fontSize: 16 } });
+  await mermaid.run({ querySelector: '#diagram' });
+  document.getElementById('loading').remove();
+  window.setupViewer();
+</script>
+<script>
+  // Zoom de verdad sobre el dibujo vectorial: se cambia el viewBox del SVG, así el texto se ve nítido a cualquier tamaño.
+  let svg, full, vb;
+  function setupViewer() {
+    svg = document.querySelector('#diagram svg');
+    if (!svg) return;
+    const box = svg.viewBox.baseVal;
+    full = { x: box.x, y: box.y, w: box.width, h: box.height };
+    svg.removeAttribute('width'); svg.removeAttribute('height'); svg.style.maxWidth = 'none';
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+    fit();
+    const stage = document.getElementById('stage');
+    stage.addEventListener('wheel', (e) => { e.preventDefault(); zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1.25 : 1 / 1.25); }, { passive: false });
+    let last = null;
+    stage.addEventListener('pointerdown', (e) => { last = { x: e.clientX, y: e.clientY }; stage.setPointerCapture(e.pointerId); stage.classList.add('dragging'); });
+    stage.addEventListener('pointermove', (e) => {
+      if (!last) return;
+      const k = vb.w / svg.getBoundingClientRect().width * ratioFix();
+      vb.x -= (e.clientX - last.x) * k; vb.y -= (e.clientY - last.y) * k;
+      last = { x: e.clientX, y: e.clientY }; apply();
+    });
+    const end = () => { last = null; stage.classList.remove('dragging'); };
+    stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
+    window.addEventListener('resize', apply);
+  }
+  // Con «meet», el dibujo usa la escala menor de las dos: corrige el paso de píxeles a unidades del SVG.
+  function ratioFix() {
+    const r = svg.getBoundingClientRect();
+    return Math.max(1, (vb.h / r.height) / (vb.w / r.width));
+  }
+  function apply() {
+    svg.setAttribute('viewBox', vb.x + ' ' + vb.y + ' ' + vb.w + ' ' + vb.h);
+    document.getElementById('level').textContent = Math.round(full.w / vb.w * 100) + '%';
+  }
+  function fit() { if (!full) return; vb = { ...full }; apply(); }
+  function toSvgPoint(clientX, clientY) {
+    const p = svg.createSVGPoint(); p.x = clientX; p.y = clientY;
+    return p.matrixTransform(svg.getScreenCTM().inverse());
+  }
+  function zoomAt(clientX, clientY, factor) {
+    if (!vb) return;
+    const newW = Math.min(full.w * 1.5, Math.max(full.w / 80, vb.w / factor));
+    const real = vb.w / newW;
+    const p = toSvgPoint(clientX, clientY);
+    vb = { x: p.x - (p.x - vb.x) / real, y: p.y - (p.y - vb.y) / real, w: vb.w / real, h: vb.h / real };
+    apply();
+  }
+  function zoomBy(factor) { const r = svg.getBoundingClientRect(); zoomAt(r.left + r.width / 2, r.top + r.height / 2, factor); }
+  function downloadSvg() {
+    if (!svg) return alert('El diagrama todavía se está dibujando.');
+    const copy = svg.cloneNode(true);
+    copy.setAttribute('viewBox', full.x + ' ' + full.y + ' ' + full.w + ' ' + full.h);
+    copy.setAttribute('width', full.w); copy.setAttribute('height', full.h);
+    const blob = new Blob([copy.outerHTML], { type: 'image/svg+xml' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'conectard-base-de-datos.svg';
+    a.click();
+  }
+</script>
+</body>
+</html>
