@@ -154,7 +154,7 @@
                         </label>
                       }
                     </div>
-                    <p class="auth-note">Si ya tienes una cuenta, entrarás con tu perfil actual; esta elección no cambiará su rol.</p>
+                    <p class="auth-note">Si ya tienes una cuenta, elige el tipo que ya tiene; si eliges otro, no podrás entrar.</p>
                     <button class="btn btn--primary" type="button" (click)="continueGoogleSignIn()" [disabled]="busy || !!oauthBusy">Continuar con Google <app-icon name="arrow-right"></app-icon></button>
                     <button class="auth-back" type="button" (click)="cancelGoogleRoleSelection()">Volver</button>
                   </section>

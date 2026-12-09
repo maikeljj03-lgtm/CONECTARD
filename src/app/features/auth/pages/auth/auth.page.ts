@@ -137,7 +137,12 @@ export class AuthPage implements OnInit, OnDestroy {
         this.auth.clearPendingGoogleRole();
         this.mode = 'login';
         const reason = (params.get('reason') ?? '').toLowerCase();
-        if (reason.includes('email')) {
+        const roleLabels: Record<string, string> = { citizen: 'Ciudadano', volunteer: 'Voluntario', organization: 'Organización / ONG', institution: 'Institución pública' };
+        if (reason.startsWith('rol_')) {
+          // Cuenta existente que eligió un tipo de cuenta que no es el suyo al entrar con Google.
+          const label = roleLabels[reason.slice(4)] ?? 'otro tipo';
+          this.message = `Esta cuenta es de tipo «${label}». Para entrar con Google, elige «${label}».`;
+        } else if (reason.includes('email')) {
           // Algunas redes no entregan correo (p. ej. cuentas creadas solo con teléfono).
           this.message = 'Tu cuenta de la red social no compartió un correo electrónico. Agrega un correo a esa cuenta, o regístrate con tu correo o con otra red.';
         } else if (reason.includes('denied') || reason.includes('cancel')) {

@@ -1,7 +1,7 @@
 import { Capacitor } from '@capacitor/core';
 import { inject } from '@angular/core';
 import { CanActivateFn, Router, UrlTree } from '@angular/router';
-import { AuthService } from '../services/auth.service';
+import { AuthService, RoleMismatchError } from '../services/auth.service';
 import { VerificationService } from '../services/verification.service';
 import { consumeReturnUrl } from '../utils/return-url';
 import { requireTrustedDevice } from './device-verification';
@@ -56,8 +56,13 @@ export const sessionGuard: CanActivateFn = async (_route, state) => {
       }
     }
     return true;
-  } catch {
+  } catch (error) {
     if (isAuthCallback) auth.clearPendingGoogleRole();
+    // Eligió un tipo de cuenta que no es el suyo: no entra y se le dice cuál es.
+    if (error instanceof RoleMismatchError) {
+      await auth.signOut('local').catch(() => undefined);
+      return router.createUrlTree(['/auth/login'], { queryParams: { auth_callback: 'failed', reason: `rol_${error.actualRole}` } });
+    }
     // Si Supabase no responde, la página pública sigue funcionando sin sesión.
     return isAuthCallback
       ? router.createUrlTree(['/auth/login'], { queryParams: { auth_callback: 'failed' } })

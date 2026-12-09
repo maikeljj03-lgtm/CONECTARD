@@ -4,7 +4,7 @@ import { App } from '@capacitor/app';
 import { Browser } from '@capacitor/browser';
 import { Capacitor } from '@capacitor/core';
 import { parseNativeAuthUrl, takeNativeAuthNext } from '../utils/native-auth';
-import { AuthService } from './auth.service';
+import { AuthService, RoleMismatchError } from './auth.service';
 import { VerificationService } from './verification.service';
 
 /**
@@ -73,8 +73,14 @@ export class NativeAuthService {
       const needsDocuments = selectedRole === 'organization' || selectedRole === 'institution' || await this.verification.needsDocuments();
       const destination = next === '/inicio' && needsDocuments ? '/verificacion?bienvenida=1' : next;
       await this.router.navigateByUrl(destination, { replaceUrl: true });
-    } catch {
+    } catch (error) {
       this.auth.clearPendingGoogleRole();
+      if (error instanceof RoleMismatchError) {
+        // Eligió un tipo de cuenta que no es el suyo: no entra y se le dice cuál es.
+        await this.auth.signOut('local').catch(() => undefined);
+        await this.router.navigate(['/auth/login'], { queryParams: { auth_callback: 'failed', reason: `rol_${error.actualRole}` } });
+        return;
+      }
       await this.router.navigate(['/auth/login'], { queryParams: { auth_callback: 'failed' } });
     }
   }

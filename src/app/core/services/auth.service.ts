@@ -14,6 +14,14 @@ import { setPublicAppUrl } from '../utils/public-url';
 export const PENDING_LOGIN_EMAIL = 'conectard.pending-login-email';
 const PENDING_GOOGLE_ROLE = 'conectard.pending-google-role';
 
+/** Una cuenta que ya existe intentó entrar con Google eligiendo un tipo de cuenta que no es el suyo. */
+export class RoleMismatchError extends Error {
+  constructor(readonly actualRole: string) {
+    super('El tipo de cuenta elegido no coincide con el de la cuenta.');
+    this.name = 'RoleMismatchError';
+  }
+}
+
 /** Dispositivos donde cada cuenta ya confirmó un código: userId → fecha de vencimiento (ms). */
 // v2: las confirmaciones guardadas antes (cuando entrar con Google no pedía código) dejan de valer.
 const TRUSTED_DEVICES_KEY = 'conectard.trusted-devices.v2';
@@ -353,8 +361,18 @@ export class AuthService {
     const { data, error } = await client.rpc('choose_google_signup_role', { target_role: role });
     if (error) throw error;
     this.clearPendingGoogleRole();
-    // null means this is an existing account; its current role is preserved by the database.
-    return data === role ? role as RequestedRole : null;
+    if (data === role) return role as RequestedRole;
+    // Cuenta que ya existía: la base no cambia su rol. Solo puede entrar eligiendo su mismo tipo de cuenta
+    // (o el que pidió y está en revisión). Un administrador entra eligiendo cualquiera y sigue siendo administrador.
+    const user = await this.getCurrentUser();
+    if (user) {
+      const { data: profile } = await client.from('profiles').select('role, requested_role').eq('id', user.id).maybeSingle();
+      const current = profile as { role?: string; requested_role?: string } | null;
+      if (current?.role && current.role !== 'administrator' && current.role !== role && current.requested_role !== role) {
+        throw new RoleMismatchError(current.role);
+      }
+    }
+    return null;
   }
 
   /** App nativa: cambia el código que trajo el enlace de regreso por la sesión (PKCE). */

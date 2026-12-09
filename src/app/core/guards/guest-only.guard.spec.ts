@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
-import { AuthService } from '../services/auth.service';
+import { AuthService, RoleMismatchError } from '../services/auth.service';
 import { VerificationService } from '../services/verification.service';
 import { quickPosition } from '../utils/geo';
 import { guestOnlyGuard } from './session.guard';
@@ -8,6 +8,7 @@ import { guestOnlyGuard } from './session.guard';
 let trusted = new Set<string>();
 let otpSent: string[] = [];
 let missingDocuments = false;
+let roleMismatch: string | null = null;
 
 function authStub(user: { id: string; email: string; email_confirmed_at: string } | null, selectedRole: string | null = null) {
   return {
@@ -17,7 +18,7 @@ function authStub(user: { id: string; email: string; email_confirmed_at: string 
     cacheAuthenticatedUser: () => undefined,
     isDeviceTrusted: (id: string) => trusted.has(id) || id === 'u1',
     trustDevice: (id: string) => void trusted.add(id),
-    applyPendingGoogleRole: async () => selectedRole,
+    applyPendingGoogleRole: async () => { if (roleMismatch) throw new RoleMismatchError(roleMismatch); return selectedRole; },
     clearPendingGoogleRole: () => undefined,
     signOut: async () => ({ error: null }),
     startDeviceVerification: async (email: string) => void otpSent.push(email),
@@ -89,6 +90,16 @@ describe('Regreso de Google en un dispositivo nuevo', () => {
   it('si ya envió sus papeles, entra normal al inicio', async () => {
     trusted.add('u2');
     expect(await run('/landing?code=abc123', fresh)).toBe('/inicio');
+  });
+
+  it('una cuenta que ya existe y elige en Google un tipo que no es el suyo no entra y se le dice cuál es', async () => {
+    trusted.add('u2');
+    roleMismatch = 'citizen';
+    try {
+      expect(await run('/landing?code=abc123', fresh, 'volunteer')).toBe('/auth/login?auth_callback=failed&reason=rol_citizen');
+    } finally {
+      roleMismatch = null;
+    }
   });
 
   it('entrar sin venir de Google en un dispositivo nuevo sí pide el código', async () => {
