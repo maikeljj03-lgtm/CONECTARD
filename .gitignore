@@ -81,3 +81,6 @@ Thumbs.db
 
 /.env
 /src/assets/supabase-config.json
+
+# Copias de seguridad de la base (tienen datos personales): nunca a GitHub.
+backups/
