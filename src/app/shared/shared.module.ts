@@ -23,12 +23,13 @@ import { ReportPreviewComponent } from './components/report-preview/report-previ
 import { SkylineComponent } from './components/skyline/skyline.component';
 import { TopbarComponent } from './components/topbar/topbar.component';
 import { CanDirective } from './directives/can.directive';
+import { NotAdminDirective } from './directives/not-admin.directive';
 import { CountUpDirective } from './directives/count-up.directive';
 import { TranslatePipe } from './pipes/translate.pipe';
 
 const COMPONENTS = [
   IconComponent, LogoComponent, SkylineComponent, TopbarComponent, BottomNavComponent,
-  CommunitySceneComponent, ReportCardComponent, ReportPreviewComponent, MediaPickerComponent, CanDirective, ActiveRouteDirective, TourComponent,
+  CommunitySceneComponent, ReportCardComponent, ReportPreviewComponent, MediaPickerComponent, CanDirective, NotAdminDirective, ActiveRouteDirective, TourComponent,
   ReportProgressComponent, ShareButtonComponent, ReportCommentsComponent, ReportResourcesComponent,
   FlagButtonComponent, NotificationBellComponent, CountUpDirective, AssistantChatComponent, TranslatePipe, DictationButtonComponent,
 ];

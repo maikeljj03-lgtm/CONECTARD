@@ -1,8 +1,12 @@
 <nav class="bottom-nav" [attr.aria-label]="'nav.main' | t">
-  <a routerLink="/inicio" appActiveRoute="/inicio"><app-icon name="home"></app-icon><span>{{ 'nav.home' | t }}</span></a>
-  <a routerLink="/explorar" appActiveRoute="/explorar"><app-icon name="map"></app-icon><span>{{ 'nav.explore' | t }}</span></a>
-  <a *appCan="'report.create'" class="bottom-nav__report" routerLink="/reportes/mios" appActiveRoute="/reportes/mios" [attr.aria-label]="'nav.report' | t"><app-icon name="file-text"></app-icon></a>
-  <a routerLink="/jornadas" appActiveRoute="/jornadas"><app-icon name="calendar"></app-icon><span>{{ 'nav.events' | t }}</span></a>
-  <a routerLink="/perfil" appActiveRoute="/perfil"><app-icon name="user"></app-icon><span>{{ 'nav.profile' | t }}</span></a>
+  <!-- La cuenta de administración solo usa Gestión y Admin (SaaS): no ve las secciones de la comunidad. -->
+  <ng-container *appNotAdmin>
+    <a routerLink="/inicio" appActiveRoute="/inicio"><app-icon name="home"></app-icon><span>{{ 'nav.home' | t }}</span></a>
+    <a routerLink="/explorar" appActiveRoute="/explorar"><app-icon name="map"></app-icon><span>{{ 'nav.explore' | t }}</span></a>
+    <a *appCan="'report.create'" class="bottom-nav__report" routerLink="/reportes/mios" appActiveRoute="/reportes/mios" [attr.aria-label]="'nav.report' | t"><app-icon name="file-text"></app-icon></a>
+    <a routerLink="/jornadas" appActiveRoute="/jornadas"><app-icon name="calendar"></app-icon><span>{{ 'nav.events' | t }}</span></a>
+    <a routerLink="/perfil" appActiveRoute="/perfil"><app-icon name="user"></app-icon><span>{{ 'nav.profile' | t }}</span></a>
+  </ng-container>
+  <a *appCan="'users.manage'" routerLink="/gestion" appActiveRoute="/gestion"><app-icon name="inbox"></app-icon><span>{{ 'nav.manage' | t }}</span></a>
   <a *appCan="'users.manage'" routerLink="/admin" appActiveRoute="/admin"><app-icon name="shield-check"></app-icon><span>{{ 'nav.admin' | t }}</span></a>
 </nav>
