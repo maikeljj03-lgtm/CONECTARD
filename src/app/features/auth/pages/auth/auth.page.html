@@ -134,7 +134,33 @@
                   <p>Inicia sesión para seguir tus reportes y lo que pasa en tu comunidad.</p>
                 </header>
 
-                <app-social-login verb="Continuar con" [disabled]="busy || !!oauthBusy" [busyProvider]="oauthBusy" [enabledProviders]="enabledProviders" (selectProvider)="continueWithProvider($event)"></app-social-login>
+                @if (googleRoleStep) {
+                  <section class="google-role-step" aria-labelledby="google-role-title">
+                    <header class="auth-head">
+                      <p class="auth-step">Antes de continuar</p>
+                      <h2 id="google-role-title">¿Cómo quieres participar?</h2>
+                      <p>Elige el tipo de cuenta para tu nuevo perfil.</p>
+                    </header>
+                    <div class="role-list" role="radiogroup" aria-label="Tipo de cuenta" [formGroup]="registerForm">
+                      @for (role of roleOptions; track role.value) {
+                        <label class="role-card" [class.is-selected]="registerForm.value.requestedRole === role.value">
+                          <input type="radio" formControlName="requestedRole" [value]="role.value">
+                          <span class="role-card__icon"><app-icon [name]="role.icon"></app-icon></span>
+                          <span class="role-card__body">
+                            <span class="role-card__title">{{ role.title }} @if (role.badge) { <em>{{ role.badge }}</em> }</span>
+                            <small>{{ role.description }}</small>
+                          </span>
+                          <span class="role-card__radio" aria-hidden="true"></span>
+                        </label>
+                      }
+                    </div>
+                    <p class="auth-note">Si ya tienes una cuenta, entrarás con tu perfil actual; esta elección no cambiará su rol.</p>
+                    <button class="btn btn--primary" type="button" (click)="continueGoogleSignIn()" [disabled]="busy || !!oauthBusy">Continuar con Google <app-icon name="arrow-right"></app-icon></button>
+                    <button class="auth-back" type="button" (click)="cancelGoogleRoleSelection()">Volver</button>
+                  </section>
+                } @else {
+                  <app-social-login verb="Continuar con" [disabled]="busy || !!oauthBusy" [busyProvider]="oauthBusy" [enabledProviders]="enabledProviders" (selectProvider)="continueWithProvider($event)"></app-social-login>
+                }
 
                 <div class="auth-divider"><span>o con tu correo</span></div>
 

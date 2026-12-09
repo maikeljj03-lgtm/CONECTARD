@@ -16,12 +16,12 @@ import { STATUS_COLORS } from '../../../../shared/components/community-scene/com
 
 type Filter = 'activos' | ReportStatus;
 
-const STATUS_ORDER: ReportStatus[] = ['reportado', 'en_revision', 'en_proceso', 'resuelto', 'rechazado'];
+const STATUS_ORDER: ReportStatus[] = ['en_revision', 'en_proceso', 'resuelto', 'rechazado'];
 
 /**
  * Gestión de reportes (RF-16, RF-17).
  * - Institución: los reportes que tiene asignados (RF-42); cambia el estado y sube la evidencia del "Después".
- * - Administrador: todos los reportes, pero solo modera (rechazar o restaurar).
+ * - Administrador: revisa reportes nuevos, los acepta y publica, o los rechaza/restaura.
  */
 @Component({
   selector: 'app-manage-reports',

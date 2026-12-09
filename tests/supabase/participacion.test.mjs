@@ -104,9 +104,8 @@ await as(db, pide, `insert into verification_requests (requested_role, organizat
 const VR = (await one(`select id from verification_requests where user_id=$1`, [pide])).id;
 await as(db, admin, `select review_verification_request($1, true, null)`, [VR]);
 await ok('Verificación aprobada → UN solo aviso (sin duplicar con el cambio de rol)', () => notes(pide), (n) => n.length === 1 && n[0].kind === 'verificacion' ? null : JSON.stringify(n));
-await as(db, vecina, `select request_volunteer_role()`);
-await as(db, admin, `select review_volunteer_request($1, false, 'Completa tu perfil')`, [vecina]);
-await ok('Voluntariado rechazado → aviso con el motivo', () => notes(vecina), (n) => n.some((x) => x.kind === 'rol' && x.title.includes('rechazada') && x.body === 'Completa tu perfil') ? null : JSON.stringify(n));
+await ok('Activar voluntariado → rol inmediato sin solicitud de revisión', async () => { await as(db, vecina, `select activate_volunteer_role()`); return one(`select role, verification_status from profiles where id=$1`, [vecina]); }, (p) => p.role === 'volunteer' && p.verification_status === 'not_required' ? null : JSON.stringify(p));
+await fails('La revisión administrativa de voluntariado fue retirada', () => as(db, admin, `select review_volunteer_request($1, false, 'x')`, [vecina]), 'does not exist');
 await as(db, admin, `select admin_set_user_role($1, 'volunteer', null)`, [otra]);
 await ok('Cambio de rol por el administrador → aviso', () => notes(otra), (n) => n.some((x) => x.title === 'Tu cuenta ahora es: Voluntario') ? null : JSON.stringify(n));
 await ok('Cada quien lee SOLO sus notificaciones', () => as(db, vecina, `select user_id from notifications`), (r) => r.rows.length > 0 && r.rows.every((x) => x.user_id === vecina) ? null : 've ajenas');

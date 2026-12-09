@@ -406,7 +406,14 @@
     transition: background .2s, border-color .2s, box-shadow .2s, opacity .2s;
 
     app-icon { font-size: 17px; }
-    &:disabled { cursor: not-allowed; opacity: .55; }
+    &:disabled {
+      cursor: not-allowed;
+      border-color: var(--crd-text-3);
+      background: var(--crd-surface-3);
+      color: var(--crd-ink);
+      opacity: 1;
+      box-shadow: none;
+    }
     &:focus-visible { outline: 3px solid var(--crd-teal-line); outline-offset: 2px; }
   }
 
@@ -491,7 +498,7 @@
   .alert--success { border-color: var(--crd-teal-line); background: var(--crd-teal-soft); color: var(--crd-success-text); }
   .alert--info { border-color: var(--crd-border-strong); background: var(--crd-sun-soft); color: var(--crd-sun-text); }
   .alert a { color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
-  .link-inline { margin-left: 6px; padding: 0; border: 0; background: none; color: var(--crd-teal-text); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; &:disabled { opacity: .5; } }
+  .link-inline { margin-left: 6px; padding: 0; border: 0; background: none; color: var(--crd-teal-text); font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; &:disabled { color: var(--crd-text-2); opacity: 1; cursor: not-allowed; } }
 
   // ---------- Elecciones ----------
   .choice-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 6px; }
@@ -631,7 +638,7 @@
     app-icon { color: var(--crd-teal-text); font-size: 22px; }
     strong { color: var(--crd-teal-text); }
     &:hover, &:focus-within { border-color: var(--crd-teal); background: #f4fbfa; }
-    &.is-disabled { cursor: not-allowed; opacity: .6; }
+    &.is-disabled { border-color: var(--crd-text-3); background: var(--crd-surface-3); color: var(--crd-text-2); cursor: not-allowed; opacity: 1; }
   }
 
   .file-row {

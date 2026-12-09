@@ -29,16 +29,18 @@ describe('Inicio de sesión con Google en la app nativa: qué hace la app', () =
   let exchanged: string[];
   let navigations: unknown[];
   let fail: boolean;
+  let selectedRole: string | null;
   let service: NativeAuthService;
 
   beforeEach(() => {
     exchanged = [];
     navigations = [];
     fail = false;
+    selectedRole = null;
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       providers: [
-        { provide: AuthService, useValue: { completeNativeOAuth: async (code: string) => { if (fail) throw new Error('código vencido'); exchanged.push(code); } } },
+        { provide: AuthService, useValue: { completeNativeOAuth: async (code: string) => { if (fail) throw new Error('código vencido'); exchanged.push(code); return selectedRole; }, clearPendingGoogleRole: () => undefined } },
         { provide: Router, useValue: { navigateByUrl: async (url: string) => navigations.push(url), navigate: async (commands: unknown[], extras: unknown) => navigations.push({ commands, extras }) } },
       ],
     });
@@ -49,6 +51,12 @@ describe('Inicio de sesión con Google en la app nativa: qué hace la app', () =
     await service.handle(`${NATIVE_AUTH_CALLBACK}?code=abc12345`);
     expect(exchanged).toEqual(['abc12345']);
     expect(navigations).toEqual(['/inicio']);
+  });
+
+  it('si el usuario nuevo elige ONG, dirige al formulario de verificación', async () => {
+    selectedRole = 'organization';
+    await service.handle(`${NATIVE_AUTH_CALLBACK}?code=abc12345`);
+    expect(navigations).toEqual(['/verificacion?bienvenida=1']);
   });
 
   it('si el código no sirve, vuelve al acceso con un aviso', async () => {

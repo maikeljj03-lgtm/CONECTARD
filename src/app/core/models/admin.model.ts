@@ -201,8 +201,8 @@ export interface AdminDashboard {
   };
   queues: {
     verifications: number;
-    volunteers: number;
     flags: number;
+    pending_approval: number;
     stale_reports: number;
     /** RF-42, RF-45, RF-46: reportes abiertos sin institución, posibles duplicados y con fotos sospechosas. */
     unassigned?: number;

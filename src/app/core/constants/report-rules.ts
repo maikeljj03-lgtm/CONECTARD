@@ -7,13 +7,13 @@ import type { ReportStatus } from '../models/report.model';
 /** Horas que tiene el autor para editar o eliminar su reporte (report_edit_window en SQL). */
 export const REPORT_EDIT_WINDOW_HOURS = 24;
 
-/** Orden normal del ciclo de vida (sin "Rechazado", que es una salida). */
-export const REPORT_LIFECYCLE: readonly ReportStatus[] = ['reportado', 'en_revision', 'en_proceso', 'resuelto'];
+/** Flujo visible del reporte (la aprobación administrativa lo publica). */
+export const REPORT_LIFECYCLE: readonly ReportStatus[] = ['en_revision', 'en_proceso', 'resuelto'];
 
 /** Lo que significa cada estado, para quien lo cambia. */
 export const STATUS_DESCRIPTIONS: Record<ReportStatus, string> = {
-  reportado: 'Recibido, aún nadie lo ha revisado.',
-  en_revision: 'La institución lo está evaluando.',
+  reportado: 'Recibido y pendiente de aprobación.',
+  en_revision: 'Pendiente de revisión por administración. Solo tú y administración pueden verlo.',
   en_proceso: 'Ya se está trabajando en la solución.',
   resuelto: 'El problema se solucionó (con foto de evidencia).',
   rechazado: 'No procede: duplicado, falso o fuera de lugar.',
@@ -26,7 +26,7 @@ interface EditableReport {
 
 /** Hasta cuándo se puede editar, o null si ya no se puede (por estado). */
 export function editableUntil(report: EditableReport): Date | null {
-  if (report.status !== 'reportado') return null;
+  if (report.status !== 'en_revision' && report.status !== 'reportado') return null;
   return new Date(new Date(report.created_at).getTime() + REPORT_EDIT_WINDOW_HOURS * 3_600_000);
 }
 
@@ -47,21 +47,17 @@ export function editTimeLeft(report: EditableReport, now: Date = new Date()): st
 
 /**
  * Estados a los que puede pasar un reporte según quién lo cambia (RF-16).
- * - Institución asignada (RF-42) y organización participante: solo el siguiente estado del ciclo.
- * - Administrador: solo modera (rechazar, o restaurar uno rechazado).
+ * - Administración aprueba y publica; la institución asignada o la organización participante registra la resolución.
+ * - Administración también puede rechazar o devolver a revisión un reporte rechazado.
  */
 export function allowedNextStatuses(role: UserRole | null | undefined, current: ReportStatus): ReportStatus[] {
   if (role === 'administrator') {
-    return current === 'rechazado' ? ['reportado'] : ['rechazado'];
+    if (current === 'resuelto') return [];
+    if (current === 'en_revision' || current === 'reportado') return ['en_proceso', 'rechazado'];
+    return current === 'rechazado' ? ['en_revision'] : ['rechazado'];
   }
-  if (role === 'institution') {
-    const index = REPORT_LIFECYCLE.indexOf(current);
-    if (index < 0) return [];
-    const next = REPORT_LIFECYCLE[index + 1];
-    return next ? [next] : [];
-  }
+  if (role === 'institution' && current === 'en_proceso') return ['resuelto'];
   if (role === 'organization') {
-    if (current === 'en_revision') return ['en_proceso'];
     if (current === 'en_proceso') return ['resuelto'];
   }
   return [];

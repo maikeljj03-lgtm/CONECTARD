@@ -41,8 +41,9 @@ export interface ProcessOptions {
 
 /** Tipo de archivo según su MIME, o null si no se admite. */
 export function mediaKindOf(file: { type: string }): MediaKind | null {
-  if (file.type.startsWith('image/')) return 'image';
-  if ((VIDEO_TYPES as readonly string[]).includes(file.type)) return 'video';
+  const type = file.type.split(';', 1)[0].trim().toLowerCase();
+  if (type.startsWith('image/')) return 'image';
+  if ((VIDEO_TYPES as readonly string[]).includes(type)) return 'video';
   return null;
 }
 
@@ -179,11 +180,12 @@ export async function processVideo(file: File, recordedSeconds?: number): Promis
   if (metadata.duration > MEDIA_LIMITS.videoMaxSeconds + 0.5) {
     throw new Error(`“${file.name}” dura ${Math.round(metadata.duration)} s; el máximo es ${MEDIA_LIMITS.videoMaxSeconds} s.`);
   }
-  const extension = file.type === 'video/webm' ? 'webm' : file.type === 'video/quicktime' ? 'mov' : 'mp4';
+  const mimeType = file.type.split(';', 1)[0].trim().toLowerCase();
+  const extension = mimeType === 'video/webm' ? 'webm' : mimeType === 'video/quicktime' ? 'mov' : 'mp4';
   return {
     kind: 'video',
     blob: file,
-    mimeType: file.type,
+    mimeType,
     extension,
     originalBytes: file.size,
     width: metadata.width || null,
@@ -236,11 +238,25 @@ function readVideoMetadata(file: File): Promise<{ duration: number; width: numbe
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const video = document.createElement('video');
-    const finish = (callback: () => void) => {
-      URL.revokeObjectURL(url);
+    let settled = false;
+    let durationTimeout: ReturnType<typeof setTimeout> | undefined;
+    const cleanup = () => {
+      clearTimeout(timeout);
+      if (durationTimeout) clearTimeout(durationTimeout);
+      video.onloadedmetadata = null;
+      video.ondurationchange = null;
+      video.onerror = null;
       video.removeAttribute('src');
+      video.load();
+      URL.revokeObjectURL(url);
+    };
+    const finish = (callback: () => void) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
       callback();
     };
+    const timeout = setTimeout(() => finish(() => reject(new Error(`“${file.name}” tardó demasiado en abrirse. Prueba con un video MP4.`))), 12_000);
     video.preload = 'metadata';
     video.muted = true;
     const done = () => {
@@ -255,11 +271,11 @@ function readVideoMetadata(file: File): Promise<{ duration: number; width: numbe
     video.onloadedmetadata = () => {
       if (Number.isFinite(video.duration)) return done();
       // Los videos grabados con MediaRecorder (webm) no traen la duración: se calcula yendo al final.
-      const timeout = setTimeout(done, 10000);
+      durationTimeout = setTimeout(done, 10000);
       video.ondurationchange = () => {
         if (!Number.isFinite(video.duration)) return;
         video.ondurationchange = null;
-        clearTimeout(timeout);
+        if (durationTimeout) clearTimeout(durationTimeout);
         done();
       };
       video.currentTime = Number.MAX_SAFE_INTEGER;

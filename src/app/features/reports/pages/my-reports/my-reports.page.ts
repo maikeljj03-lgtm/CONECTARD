@@ -98,7 +98,7 @@ export class MyReportsPage implements OnInit, OnDestroy {
 
   /** Por qué ya no se puede editar. */
   lockedReason(report: MyReport): string {
-    if (report.status !== 'reportado') return 'Ya lo está atendiendo una institución, por eso no se puede editar.';
+    if (report.status !== 'reportado' && report.status !== 'en_revision') return 'Este reporte ya fue aprobado o cerrado, por eso no se puede editar.';
     return `Pasaron las ${this.editHours} horas para editarlo o eliminarlo.`;
   }
 

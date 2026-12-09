@@ -82,7 +82,7 @@ export class ExplorePage implements OnInit, AfterViewInit, OnDestroy {
   readonly provinces = DR_PROVINCES;
   readonly statusLabels = REPORT_STATUS_LABELS;
   readonly statusColors = STATUS_COLORS;
-  readonly statuses: ReportStatus[] = ['reportado', 'en_revision', 'en_proceso', 'resuelto', 'rechazado'];
+  readonly statuses: ReportStatus[] = ['en_proceso', 'resuelto'];
   readonly heatGradient = `linear-gradient(90deg, ${HEAT_GRADIENT.slice(1).map(([stop, color]) => `${color} ${stop * 100}%`).join(', ')})`;
   readonly today = toDateInput(new Date());
 

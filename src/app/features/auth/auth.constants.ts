@@ -16,10 +16,7 @@ export interface RoleOption {
 
 export const ROLE_OPTIONS: RoleOption[] = [
   { value: 'citizen', slug: 'ciudadano', icon: 'user', title: 'Ciudadano', description: 'Reporta problemas, apoya los de tus vecinos y sigue su solución.' },
-  {
-    value: 'volunteer', slug: 'voluntario', icon: 'heart', title: 'Voluntario', description: 'Súmate a soluciones y jornadas. Ideal para horas de servicio social.',
-    badge: 'Con revisión', note: 'Empezarás como ciudadano mientras revisamos tu solicitud de voluntariado.',
-  },
+  { value: 'volunteer', slug: 'voluntario', icon: 'heart', title: 'Voluntario', description: 'Súmate a soluciones y jornadas. Ideal para horas de servicio social.' },
   {
     value: 'organization', slug: 'ong', icon: 'users', title: 'Organización / ONG', description: 'Coordina eventos, insumos y donaciones para tu comunidad.',
     badge: 'Verificación', note: 'Después del registro te pediremos documentos de la organización. Hasta verificarla, la cuenta funciona como ciudadano.',

@@ -14,7 +14,7 @@
             <a [routerLink]="['/admin', item.path]" routerLinkActive="is-active" [attr.aria-label]="item.label + (badge(item) ? ': ' + badge(item) + ' pendientes' : '')">
               <app-icon [name]="item.icon"></app-icon>
               <span>{{ navKey(item.path) | t }}</span>
-              @if (badge(item)) { <b [class.is-warn]="item.badge === 'stale_reports'">{{ badge(item) }}</b> }
+              @if (badge(item)) { <b [class.is-warn]="item.badge === 'pending_approval'">{{ badge(item) }}</b> }
             </a>
           }
         }

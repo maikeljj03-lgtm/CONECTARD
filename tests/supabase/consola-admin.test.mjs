@@ -56,7 +56,7 @@ await fails('Bloqueado: NO denuncia', () => as(db, malo, `select flag_content('r
 await fails('Bloqueado: NO edita su perfil', () => as(db, malo, `update profiles set bio='hola' where id=$1`, [malo]), block);
 await fails('Bloqueado: NO edita su reporte', () => as(db, malo, `select update_own_report($1, 'Titulo nuevo valido', 'Descripcion nueva valida', 'baches', null, null, null)`, [RM]), block);
 await fails('Bloqueado: NO elimina su reporte (no puede borrar evidencia de moderación)', () => as(db, malo, `select delete_own_report($1)`, [RM]), block);
-await fails('Bloqueado: NO pide ser voluntario', () => as(db, malo, `select request_volunteer_role()`), block);
+await fails('Bloqueado: NO puede activar voluntariado', () => as(db, malo, `select activate_volunteer_role()`), block);
 await fails('Bloqueado: NO envía verificación de ONG', () => as(db, malo, `insert into verification_requests (requested_role, organization_name, organization_type, contact_name, contact_phone, coverage_area, document_paths) values ('organization','X','ong','Pepe','809-555-1234','SD', array[$1 || '/d.pdf'])`, [malo]), block);
 await ok('Bloqueado: SÍ puede leer los reportes públicos', () => as(db, malo, `select count(*)::int n from public_reports`), (r) => r.rows[0].n >= 2 ? null : 'no');
 await ok('Bloqueado: SÍ puede leer y marcar sus notificaciones', () => as(db, malo, `select mark_all_notifications_read() n`));
@@ -99,16 +99,14 @@ await as(db, pide, `insert into verification_requests (requested_role, organizat
 const VR = (await one(`select id from verification_requests where user_id=$1`, [pide])).id;
 await as(db, admin, `select review_verification_request($1, false, 'Documento ilegible')`, [VR]);
 await ok('Registra la revisión de una verificación', () => audit(), (a) => a.some((x) => x.action === 'revisar_verificacion' && x.target_label === 'Club Verde' && x.details.resultado === 'rejected') ? null : JSON.stringify(a));
-await as(db, malo, `select request_volunteer_role()`);
-await as(db, admin, `select review_volunteer_request($1, false, 'Perfil incompleto')`, [malo]);
-await ok('Registra el rechazo de un voluntariado', () => audit(), (a) => a.some((x) => x.action === 'revisar_voluntario' && x.details.nota === 'Perfil incompleto') ? null : JSON.stringify(a));
+await ok('El voluntariado se activa sin crear una revisión administrativa', async () => { await as(db, malo, `select activate_volunteer_role()`); return [await one(`select role, verification_status from profiles where id=$1`, [malo]), await audit()]; }, ([p, a]) => p.role === 'volunteer' && p.verification_status === 'not_required' && !a.some((x) => x.action === 'revisar_voluntario') ? null : JSON.stringify([p, a]));
 await fails('Nadie lee la tabla de auditoría directamente (ni el admin)', () => as(db, admin, `select * from admin_audit_log`), 'permission denied');
 await fails('Nadie la modifica', () => as(db, admin, `delete from admin_audit_log`), 'permission denied');
 await fails('Nadie la falsifica', () => as(db, admin, `insert into admin_audit_log (action, target_type) values ('bloquear', 'usuario')`), 'permission denied');
 await fails('Nadie llama la función interna de registro', () => as(db, admin, `select log_admin_action('bloquear', 'usuario', null, 'x', '{}')`), 'permission denied');
 await fails('Un no-administrador NO ve la auditoría', () => as(db, vecina, `select * from admin_audit_entries(null, null, 10, 0)`), 'administrador');
 await ok('El administrador la consulta con total, filtros y orden', () => as(db, admin, `select * from admin_audit_entries('bloquear', null, 10, 0)`), (r) => r.rows.length === 1 && Number(r.rows[0].total_count) === 1 && r.rows[0].actor_name === 'Ana Admin' ? null : JSON.stringify(r.rows));
-await ok('…y por persona afectada', () => as(db, admin, `select * from admin_audit_entries(null, $1, 50, 0)`, [malo]), (r) => r.rows.length >= 3 && r.rows.every((x) => x.target_id === malo) ? null : JSON.stringify(r.rows.length));
+await ok('…y por persona afectada', () => as(db, admin, `select * from admin_audit_entries(null, $1, 50, 0)`, [malo]), (r) => r.rows.length >= 2 && r.rows.every((x) => x.target_id === malo) ? null : JSON.stringify(r.rows.length));
 
 // ================================================================ Listas y ficha
 sec('Usuarios: lista paginada y ficha');
@@ -141,13 +139,13 @@ sec('RF-40 / RF-43 · Resumen de la consola');
 await as(db, inst, `insert into report_evidence (report_id, path, mime_type, size_bytes) values ($1, $1 || '/evidencia/e.webp', 'image/webp', 100)`, [R]);
 await stepTo(db, inst, R, 'resuelto', 'Listo');
 await fails('Un no-administrador NO ve el resumen', () => as(db, vecina, `select admin_dashboard()`), 'administrador');
-const dash = await ok('El administrador obtiene el resumen completo', () => as(db, admin, `select admin_dashboard() d`), (r) => { const d = r.rows[0].d; return d.users && d.reports && d.queues && d.community && Array.isArray(d.sla) && Array.isArray(d.recent_audit) ? null : Object.keys(d).join(','); });
+const dash = await ok('El administrador obtiene el resumen completo', () => as(db, admin, `select admin_dashboard() d`), (r) => { const d = r.rows[0].d; return d.users && d.reports && d.queues && !('volunteers' in d.queues) && d.community && Array.isArray(d.sla) && Array.isArray(d.recent_audit) ? null : JSON.stringify(d.queues); });
 const D = dash.rows[0].d;
 const real = await one(`select (select count(*) from profiles)::int u, (select count(*) from reports)::int r, (select count(*) from reports where status='rechazado')::int rech, (select count(*) from profiles where is_blocked)::int b`);
 await ok('Las cifras coinciden con la base de datos', async () => [D, real], ([d, x]) => d.users.total === x.u && d.reports.total === x.r && d.reports.by_status.rechazado === x.rech && d.users.blocked === x.b ? null : JSON.stringify({ d: [d.users.total, d.reports.total, d.reports.by_status, d.users.blocked], x }));
 await ok('Serie diaria de 30 días con creados y resueltos', async () => D.reports.daily, (s) => s.length === 30 && s.reduce((a, x) => a + x.created, 0) === real.r && s.reduce((a, x) => a + x.resolved, 0) === 1 ? null : JSON.stringify(s.slice(-2)));
 await ok('Por categoría y top de provincias', async () => [D.reports.by_category, D.reports.top_provinces], ([c, p]) => c[0].category === 'baches' && p[0].province === 'Distrito Nacional' && p[0].resolved === 1 ? null : JSON.stringify([c, p]));
-await ok('Colas pendientes (denuncias y voluntariado)', async () => D.queues, (q) => q.flags === 1 && q.volunteers >= 0 ? null : JSON.stringify(q));
+await ok('Colas pendientes sin revisión de voluntariado', async () => D.queues, (q) => q.flags === 1 && !('volunteers' in q) ? null : JSON.stringify(q));
 await ok('SLA de la institución: tiempo a primera respuesta y a resolución', async () => D.sla, (s) => s.length === 1 && s[0].institution === 'Ayuntamiento DN' && s[0].resolved === 1 && s[0].first_response_hours >= 0 && s[0].resolution_hours >= 0 ? null : JSON.stringify(s));
 await ok('Tiempo medio de resolución calculado', async () => D.reports.avg_resolution_hours, (h) => h !== null && Number(h) >= 0 ? null : String(h));
 await ok('Voluntarios activos (30 días)', async () => D.users.active_volunteers_30d, (n) => n >= 1 ? null : String(n));

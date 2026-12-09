@@ -42,7 +42,7 @@ export class AdminShellComponent implements OnInit, OnDestroy {
       title: 'Gestión',
       items: [
         { path: 'usuarios', icon: 'users', label: 'Usuarios' },
-        { path: 'reportes', icon: 'file-text', label: 'Reportes', badge: 'stale_reports' },
+        { path: 'reportes', icon: 'file-text', label: 'Reportes', badge: 'pending_approval' },
       ],
     },
     {
@@ -50,7 +50,6 @@ export class AdminShellComponent implements OnInit, OnDestroy {
       items: [
         { path: 'denuncias', icon: 'flag', label: 'Denuncias', badge: 'flags' },
         { path: 'verificaciones', icon: 'shield-check', label: 'Verificaciones', badge: 'verifications' },
-        { path: 'voluntarios', icon: 'heart', label: 'Voluntarios', badge: 'volunteers' },
       ],
     },
     {
@@ -131,7 +130,7 @@ export class AdminShellComponent implements OnInit, OnDestroy {
       'Resumen general': 'rf56.admin.title.resumen', Resumen: 'rf56.admin.title.resumen',
       'Usuarios y roles': 'rf56.admin.title.usuarios', Usuarios: 'rf56.admin.title.usuarios',
       Reportes: 'rf56.admin.title.reportes', Denuncias: 'rf56.admin.title.denuncias',
-      Verificaciones: 'rf56.admin.title.verificaciones', Voluntarios: 'rf56.admin.title.voluntarios',
+      Verificaciones: 'rf56.admin.title.verificaciones',
       Sensores: 'rf56.admin.title.sensores', Catastro: 'rf56.admin.title.catastro', Auditoría: 'rf56.admin.title.auditoria',
     };
     this.title = titleKeys[rawTitle] ? t(titleKeys[rawTitle]) : t('rf56.admin.heading');

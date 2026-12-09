@@ -58,6 +58,7 @@ export class AdminReportsPage implements OnInit {
   selected = new Set<string>();
   bulkReason = '';
   bulkBusy = false;
+  approvingId: string | null = null;
   private searchTimer?: ReturnType<typeof setTimeout>;
 
   /** Panel de revisión de un reporte (responsable, duplicado y fotos). */
@@ -198,6 +199,10 @@ export class AdminReportsPage implements OnInit {
     return this.rows.filter((row) => this.selected.has(row.id));
   }
 
+  get hasPendingSelection(): boolean {
+    return this.selectedRows.some((row) => row.status === 'en_revision' || row.status === 'reportado');
+  }
+
   categoryLabel(value: string): string {
     return this.categories.find((item) => item.value === value)?.label ?? value;
   }
@@ -258,11 +263,16 @@ export class AdminReportsPage implements OnInit {
     else this.rows.forEach((row) => this.selected.add(row.id));
   }
 
-  /** Rechaza en lote (moderación). Restaurar devuelve a "Reportado" los rechazados. */
-  async bulk(action: 'rechazar' | 'restaurar'): Promise<void> {
-    const targets = this.selectedRows.filter((row) => (action === 'rechazar' ? row.status !== 'rechazado' : row.status === 'rechazado'));
+  /** Acepta, rechaza o devuelve a revisión los reportes seleccionados. */
+  async bulk(action: 'aceptar' | 'rechazar' | 'restaurar'): Promise<void> {
+    const targets = this.selectedRows.filter((row) => {
+      if (action === 'aceptar') return row.status === 'en_revision' || row.status === 'reportado';
+      return action === 'rechazar' ? row.status !== 'rechazado' && row.status !== 'resuelto' : row.status === 'rechazado';
+    });
     if (!targets.length) {
-      this.error = action === 'rechazar' ? 'Los reportes seleccionados ya están rechazados.' : 'Selecciona reportes rechazados para restaurarlos.';
+      this.error = action === 'aceptar' ? 'Selecciona reportes pendientes de aprobación.'
+        : action === 'rechazar' ? 'No hay reportes seleccionados que se puedan rechazar.'
+          : 'Selecciona reportes rechazados para devolverlos a revisión.';
       return;
     }
     if (action === 'rechazar' && !this.bulkReason.trim()) {
@@ -276,18 +286,37 @@ export class AdminReportsPage implements OnInit {
     const failures: string[] = [];
     for (const row of targets) {
       try {
-        await this.reportsService.setStatus(row.id, action === 'rechazar' ? 'rechazado' : 'reportado', action === 'rechazar' ? this.bulkReason : 'Restaurado por moderación');
+        const nextStatus: ReportStatus = action === 'aceptar' ? 'en_proceso' : action === 'rechazar' ? 'rechazado' : 'en_revision';
+        const note = action === 'rechazar' ? this.bulkReason : action === 'restaurar' ? 'Devuelto a revisión por moderación' : 'Aprobado por administración';
+        await this.reportsService.setStatus(row.id, nextStatus, note);
         done++;
       } catch (error) {
         failures.push(`${row.title}: ${friendlyDataError(error)}`);
       }
     }
-    this.feedback = `${action === 'rechazar' ? 'Rechazados' : 'Restaurados'}: ${done} de ${targets.length}.`;
+    this.feedback = `${action === 'aceptar' ? 'Aprobados' : action === 'rechazar' ? 'Rechazados' : 'Devueltos a revisión'}: ${done} de ${targets.length}.`;
     if (failures.length) this.error = failures.slice(0, 3).join(' · ');
     this.bulkReason = '';
     this.selected.clear();
     this.bulkBusy = false;
     await this.load();
+  }
+
+  async approve(row: AdminReportRow): Promise<void> {
+    if (this.approvingId) return;
+    this.approvingId = row.id;
+    this.error = '';
+    this.feedback = '';
+    try {
+      await this.reportsService.setStatus(row.id, 'en_proceso', 'Aprobado por administración');
+      this.feedback = `Reporte aprobado: «${row.title}». Ya es visible para la comunidad.`;
+      await this.load();
+    } catch (error) {
+      this.error = friendlyDataError(error);
+    } finally {
+      this.approvingId = null;
+      this.changeDetector.markForCheck();
+    }
   }
 
   /** Exporta TODOS los reportes que cumplen los filtros (RF-41). */

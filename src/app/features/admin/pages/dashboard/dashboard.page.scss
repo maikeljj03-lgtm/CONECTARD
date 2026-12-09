@@ -28,7 +28,7 @@
 
   &.is-hot { border-color: var(--crd-danger-line); background: linear-gradient(160deg, var(--crd-surface) 50%, var(--crd-danger-soft)); }
   &.is-hot .queue__icon { background: var(--crd-danger); color: #fff; }
-  &.queue--warn.is-hot { border-color: #ecd29a; background: linear-gradient(160deg, var(--crd-surface) 50%, var(--crd-sun-soft)); .queue__icon { background: #e9a13b; } }
+  &.queue--warn.is-hot { border-color: var(--crd-sun-text); background: linear-gradient(160deg, var(--crd-surface) 50%, var(--crd-sun-soft)); .queue__icon { background: var(--crd-sun); color: var(--crd-on-sun); } }
 }
 
 .queue__icon {
@@ -99,13 +99,13 @@
   border-radius: 999px;
   background: var(--crd-surface-2);
   i { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 999px; background: var(--crd-teal); transition: width .8s cubic-bezier(.2, .7, .2, 1); }
-  .bars__resolved { background: #e9a13b; }
+  .bars__resolved { background: var(--crd-sun); }
 }
 
 .bars__note { display: flex; align-items: center; gap: 6px; margin: 0; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; }
 .dot--teal { background: var(--crd-teal); }
-.dot--sun { background: #e9a13b; }
+.dot--sun { background: var(--crd-sun); }
 
 .sla { padding: 2px 9px; border-radius: 999px; background: var(--crd-surface-2); font-weight: 700; }
 .sla--good { background: var(--crd-teal-soft); color: var(--crd-teal-text); }

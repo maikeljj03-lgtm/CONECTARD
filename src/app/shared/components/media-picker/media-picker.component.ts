@@ -141,8 +141,20 @@ export class MediaPickerComponent implements OnDestroy {
       this.notice = 'Este navegador no permite grabar video. Puedes tomar una foto o elegir un video desde Galería.';
       return;
     }
-    const mimeType = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/mp4']
-      .find((type) => MediaRecorder.isTypeSupported(type));
+    // VP8 suele ofrecer una reproducción más compatible que VP9 en vistas previas
+    // de WebM creadas por MediaRecorder, especialmente en equipos sin decodificador VP9.
+    const candidates = [
+      'video/webm;codecs=vp8,opus',
+      'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+      'video/webm;codecs=vp9,opus',
+      'video/mp4',
+    ];
+    const playbackProbe = document.createElement('video');
+    const mimeType = candidates.find((type) => MediaRecorder.isTypeSupported(type) && playbackProbe.canPlayType(type) !== '');
+    if (!mimeType) {
+      this.notice = 'Este navegador no puede grabar un formato de video que también pueda reproducir. Elige un MP4 desde Galería.';
+      return;
+    }
     let recorder: MediaRecorder;
     try {
       this.microphoneStream = await navigator.mediaDevices.getUserMedia({ audio: true });
@@ -150,9 +162,13 @@ export class MediaPickerComponent implements OnDestroy {
         ...this.cameraStream.getVideoTracks(),
         ...this.microphoneStream.getAudioTracks(),
       ]);
-      recorder = mimeType
-        ? new MediaRecorder(recordingStream, { mimeType })
-        : new MediaRecorder(recordingStream);
+      recorder = new MediaRecorder(recordingStream, {
+        mimeType,
+        // Evita que un video corto exceda el límite de 20 MB por usar el bitrate
+        // predeterminado del navegador.
+        videoBitsPerSecond: 2_500_000,
+        audioBitsPerSecond: 128_000,
+      });
       this.mediaRecorder = recorder;
     } catch (error) {
       this.microphoneStream?.getTracks().forEach((track) => track.stop());
@@ -181,7 +197,8 @@ export class MediaPickerComponent implements OnDestroy {
       const isDiscarded = this.discardRecording;
       const recordedSeconds = this.recordingSeconds;
       this.discardRecording = false;
-      const rawType = recorder.mimeType.split(';')[0].toLowerCase();
+      const actualType = chunks.find((chunk) => chunk.type)?.type || recorder.mimeType || mimeType;
+      const rawType = actualType.split(';')[0].trim().toLowerCase();
       const type = rawType === 'video/mp4' || rawType === 'video/quicktime' ? rawType : 'video/webm';
       const blob = new Blob(chunks, { type });
       this.stopCamera();

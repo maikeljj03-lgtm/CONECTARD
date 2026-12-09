@@ -50,6 +50,7 @@ export class AuthPage implements OnInit, OnDestroy {
   message = '';
   notice = '';
   registerStep: 1 | 2 = 1;
+  googleRoleStep = false;
   readonly roleOptions = ROLE_OPTIONS;
   readonly otpSlots = [0, 1, 2, 3, 4, 5];
   private resendCooldownTimer?: ReturnType<typeof setInterval>;
@@ -133,6 +134,7 @@ export class AuthPage implements OnInit, OnDestroy {
         this.registerStep = 2;
       }
       if (params.has('auth_callback')) {
+        this.auth.clearPendingGoogleRole();
         this.mode = 'login';
         const reason = (params.get('reason') ?? '').toLowerCase();
         if (reason.includes('email')) {
@@ -358,7 +360,14 @@ export class AuthPage implements OnInit, OnDestroy {
   }
 
   /** Entrar o registrarse con una red social (RF-01). Si todo va bien, el navegador sale hacia la red social. */
-  async continueWithProvider(provider: SocialProvider): Promise<void> {
+  async continueWithProvider(provider: SocialProvider, googleRoleConfirmed = false): Promise<void> {
+    if (provider === 'google' && this.mode === 'login' && !googleRoleConfirmed) {
+      this.googleRoleStep = true;
+      this.registerForm.patchValue({ requestedRole: 'citizen' });
+      this.message = '';
+      this.notice = '';
+      return;
+    }
     const label = socialProviderLabel(provider);
     // Si la red no está activada en Supabase, avisar aquí en vez de ir a una página de error.
     if (this.enabledProviders && !this.enabledProviders.has(provider)) {
@@ -377,6 +386,9 @@ export class AuthPage implements OnInit, OnDestroy {
       this.refreshView();
     }, 15_000);
     try {
+      if (provider === 'google' && this.mode === 'login' && googleRoleConfirmed) {
+        this.auth.setPendingGoogleRole(this.registerForm.value.requestedRole);
+      }
       const { error } = await this.auth.signInWithProvider(provider);
       if (error) throw error;
       if (Capacitor.isNativePlatform()) {
@@ -388,12 +400,23 @@ export class AuthPage implements OnInit, OnDestroy {
         this.refreshView();
       }
     } catch (error) {
+      this.auth.clearPendingGoogleRole();
       this.message = this.friendlyError(error, label);
       this.oauthBusy = null;
       if (this.oauthRequestTimer) clearTimeout(this.oauthRequestTimer);
       this.oauthRequestTimer = undefined;
       this.refreshView();
     }
+  }
+
+  cancelGoogleRoleSelection(): void {
+    this.googleRoleStep = false;
+    this.message = '';
+    this.notice = '';
+  }
+
+  continueGoogleSignIn(): void {
+    void this.continueWithProvider('google', true);
   }
 
   async sendPasswordReset(): Promise<void> {

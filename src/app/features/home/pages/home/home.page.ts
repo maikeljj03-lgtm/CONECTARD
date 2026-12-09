@@ -266,8 +266,12 @@ export class HomePage implements OnInit, OnDestroy {
 
   get visibleReports(): PublicReport[] {
     if (this.tab === 'mios') {
-      const mine = new Set(this.myReports.map((report) => report.id));
-      return this.reports.filter((report) => mine.has(report.id)).slice(0, 8);
+      return this.myReports.slice(0, 8).map((report) => this.reports.find((item) => item.id === report.id) ?? ({
+        ...report,
+        author_name: report.is_anonymous ? null : this.profile?.full_name ?? null,
+        author_avatar_url: report.is_anonymous ? null : this.profile?.avatar_url ?? null,
+        is_mine: true,
+      }));
     }
     if (this.tab === 'cercanos' && this.location) {
       const here = this.location;

@@ -12,6 +12,7 @@ import { setPublicAppUrl } from '../utils/public-url';
 
 /** Correo que está esperando el código de acceso (lo leen el guard y la pantalla del código). */
 export const PENDING_LOGIN_EMAIL = 'conectard.pending-login-email';
+const PENDING_GOOGLE_ROLE = 'conectard.pending-google-role';
 
 /** Dispositivos donde cada cuenta ya confirmó un código: userId → fecha de vencimiento (ms). */
 // v2: las confirmaciones guardadas antes (cuando entrar con Google no pedía código) dejan de valer.
@@ -333,17 +334,43 @@ export class AuthService {
     });
   }
 
+  /** Guarda el rol elegido antes del OAuth; la base solo lo consume en perfiles Google recién creados. */
+  setPendingGoogleRole(role: RequestedRole): void {
+    sessionStorage.setItem(PENDING_GOOGLE_ROLE, role);
+  }
+
+  clearPendingGoogleRole(): void {
+    sessionStorage.removeItem(PENDING_GOOGLE_ROLE);
+  }
+
+  async applyPendingGoogleRole(): Promise<RequestedRole | null> {
+    const role = sessionStorage.getItem(PENDING_GOOGLE_ROLE);
+    if (!['citizen', 'volunteer', 'organization', 'institution'].includes(role ?? '')) {
+      this.clearPendingGoogleRole();
+      return null;
+    }
+    const client = await this.getClient();
+    const { data, error } = await client.rpc('choose_google_signup_role', { target_role: role });
+    if (error) throw error;
+    this.clearPendingGoogleRole();
+    // null means this is an existing account; its current role is preserved by the database.
+    return data === role ? role as RequestedRole : null;
+  }
+
   /** App nativa: cambia el código que trajo el enlace de regreso por la sesión (PKCE). */
-  async completeNativeOAuth(code: string): Promise<void> {
+  async completeNativeOAuth(code: string): Promise<RequestedRole | null> {
     const client = await this.getClient();
     const { data, error } = await client.auth.exchangeCodeForSession(code);
     if (error) throw error;
     if (data.user) {
+      const selectedRole = await this.applyPendingGoogleRole();
       // Decisión del equipo: quien entra con Google no recibe código por correo (Google ya verificó
       // la identidad). Con correo y contraseña en un dispositivo nuevo se sigue pidiendo el código.
       this.trustDevice(data.user.id);
       this.cacheAuthenticatedUser(data.user);
+      return selectedRole;
     }
+    return null;
   }
 
   /**

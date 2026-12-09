@@ -1,5 +1,16 @@
 // Mis reportes (RF-15). Usa las piezas comunes de _internal-pages.scss.
 
+.my-reports__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.my-reports__intro { flex: 1; min-width: 0; }
+
+.my-reports__create { flex: none; margin-top: 2px; }
+
 .my-reports__stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -114,6 +125,8 @@
 }
 
 @media (max-width: 560px) {
+  .my-reports__header { flex-direction: column; gap: 14px; }
+  .my-reports__create { align-self: flex-start; }
   .my-reports__stats dd { font-size: 22px; }
   .my-report__thumb { width: 60px; height: 60px; }
   .my-report__actions { width: 100%; }

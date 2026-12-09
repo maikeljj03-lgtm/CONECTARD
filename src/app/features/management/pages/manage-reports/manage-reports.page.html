@@ -6,11 +6,11 @@
       <p class="page-kicker">{{ (isAdmin ? 'rf56.manage.moderation' : 'rf56.manage.reports') | t }}</p>
       <h1>{{ (isAdmin ? 'rf56.manage.all' : isOrganization ? 'rf56.manage.org' : 'rf56.manage.assigned') | t }}</h1>
       @if (isAdmin) {
-        <p>Como administrador moderas: puedes <strong>rechazar</strong> un reporte falso, duplicado o inapropiado, o restaurar uno rechazado por error. El avance (en revisión, en proceso, resuelto) lo marca la institución responsable.</p>
+        <p>Revisa cada reporte antes de publicarlo. Al aceptarlo pasa a <strong>En proceso</strong> y queda visible para la comunidad; si lo rechazas, solo lo verán su autor y administración.</p>
       } @else if (isOrganization) {
-        <p>Los reportes a los que tu organización se sumó. Puedes marcarlos <strong>En proceso</strong> o <strong>Resuelto</strong> (con foto del después); el resto del seguimiento lo hace la institución responsable.</p>
+        <p>Los reportes aprobados a los que tu organización se sumó. Puedes registrar su resolución con una foto del después.</p>
       } @else if (profile) {
-        <p>ConectaRD te asigna sola los reportes de <strong>{{ jurisdiction }}</strong>{{ serviceCategories ? ' en ' + serviceCategories : '' }}, y te avisa cuando llega uno nuevo. Cada cambio de estado queda en el historial público con el nombre de tu institución, y para marcar uno como resuelto debes subir una foto de cómo quedó.</p>
+        <p>ConectaRD te asigna reportes aprobados de <strong>{{ jurisdiction }}</strong>{{ serviceCategories ? ' en ' + serviceCategories : '' }}. Para marcar uno como resuelto debes subir una foto de cómo quedó.</p>
       }
     </header>
 
@@ -74,7 +74,7 @@
                       @for (status of nextStatuses(report); track status) {
                         <button type="button" role="radio" class="status-option" [class.is-selected]="target === status" [attr.aria-checked]="target === status" [style.--status]="statusColors[status]" (click)="choose(status)">
                           <i></i>
-                          <span><strong>{{ status === 'reportado' ? 'Restaurar' : statusLabels[status] }}</strong><small>{{ status === 'reportado' ? 'Vuelve a estar visible como reportado.' : statusDescriptions[status] }}</small></span>
+                          <span><strong>{{ status === 'en_revision' && report.status === 'rechazado' ? 'Devolver a revisión' : statusLabels[status] }}</strong><small>{{ statusDescriptions[status] }}</small></span>
                         </button>
                       }
                     </div>
@@ -115,7 +115,7 @@
                       <div class="actions">
                         <button type="button" class="btn btn--ghost" (click)="target = null" [disabled]="saving">Cancelar</button>
                         <button type="button" class="btn" [class.btn--danger]="target === 'rechazado'" [class.btn--primary]="target !== 'rechazado'" (click)="apply(report)" [disabled]="saving || evidenceProcessing">
-                          @if (saving) { <span class="spinner spinner--sm"></span> Guardando… } @else { <app-icon name="check"></app-icon> Confirmar: {{ target === 'reportado' ? 'Restaurar' : statusLabels[target] }} }
+                          @if (saving) { <span class="spinner spinner--sm"></span> Guardando… } @else { <app-icon name="check"></app-icon> Confirmar: {{ target === 'en_proceso' && isAdmin ? 'Aceptar y publicar' : target === 'en_revision' ? 'Devolver a revisión' : statusLabels[target] }} }
                         </button>
                       </div>
                     }

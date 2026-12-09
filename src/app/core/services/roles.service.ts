@@ -4,13 +4,13 @@ import { roleCan, type Permission } from '../constants/permissions';
 import type { AdminUser, Profile, UserRole } from '../models/profile.model';
 import { AuthService } from './auth.service';
 
-/** Roles y permisos (RF-03): consultar el rol actual, solicitar voluntariado y administrar roles. */
+/** Roles y permisos (RF-03): consultar el rol actual, activar voluntariado y administrar roles. */
 @Injectable({ providedIn: 'root' })
 export class RolesService {
   private readonly auth = inject(AuthService);
   /** Rol del usuario actual, guardado un rato para no consultarlo en cada pantalla. */
   private cache: { userId: string; role: UserRole; at: number } | null = null;
-  /** El rol puede cambiar con la sesión abierta (la administración aprueba un voluntariado o una ONG). */
+  /** El rol puede cambiar con la sesión abierta (la persona activa voluntariado o se verifica una ONG). */
   static readonly MAX_AGE_MS = 60_000;
   /** Avisa cuando el rol cambia, para que menús y permisos se actualicen solos. */
   readonly role$ = new BehaviorSubject<UserRole | null>(null);
@@ -52,39 +52,18 @@ export class RolesService {
 
   // ---------- Usuario ----------
 
-  /** Un ciudadano pide ser voluntario; queda pendiente de revisión. */
-  async requestVolunteer(): Promise<Profile> {
+  /** Un ciudadano activa el rol de voluntario inmediatamente. */
+  async activateVolunteer(): Promise<Profile> {
     const client = await this.auth.supabase();
-    const { data, error } = await client.rpc('request_volunteer_role');
+    const { data, error } = await client.rpc('activate_volunteer_role');
     if (error) throw error;
-    return data as Profile;
+    const profile = data as Profile;
+    const user = await this.auth.getCurrentUser();
+    if (user) this.setCache({ userId: user.id, role: profile.role, at: Date.now() });
+    return profile;
   }
 
   // ---------- Administrador ----------
-
-  /** Ciudadanos que pidieron ser voluntarios y esperan revisión. */
-  async listVolunteerRequests(): Promise<Profile[]> {
-    const client = await this.auth.supabase();
-    const { data, error } = await client
-      .from('profiles')
-      .select('*')
-      .eq('requested_role', 'volunteer')
-      .eq('verification_status', 'pending')
-      .eq('role', 'citizen')
-      .order('updated_at', { ascending: true });
-    if (error) throw error;
-    return (data ?? []) as Profile[];
-  }
-
-  async reviewVolunteer(userId: string, approve: boolean, notes: string): Promise<void> {
-    const client = await this.auth.supabase();
-    const { error } = await client.rpc('review_volunteer_request', {
-      target_user: userId,
-      approve,
-      notes: notes.trim() || null,
-    });
-    if (error) throw error;
-  }
 
   async listUsers(search: string, role: UserRole | ''): Promise<AdminUser[]> {
     const client = await this.auth.supabase();

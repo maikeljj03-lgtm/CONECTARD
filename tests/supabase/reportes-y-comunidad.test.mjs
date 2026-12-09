@@ -43,6 +43,8 @@ sec('Registro y perfiles (RF-01, RF-03, RF-05)');
 const admin = await makeUser(db, 'Ana Admin', { role: 'administrator' });
 const autor = await makeUser(db, 'Carlos Ciudadano');
 const vecina = await makeUser(db, 'Berta Vecina');
+const emailVolunteer = (await db.query(`insert into auth.users (email, raw_user_meta_data) values ('email-volunteer@x.do', '{"full_name":"Email Volunteer","requested_role":"volunteer"}') returning id`)).rows[0].id;
+await ok('El registro por correo como voluntario activa el rol sin revisión', () => one(`select role, verification_status from profiles where id=$1`, [emailVolunteer]), (p) => p.role === 'volunteer' && p.verification_status === 'not_required' ? null : JSON.stringify(p));
 const volun = await makeUser(db, 'Victor Voluntario', { role: 'volunteer' });
 const ong = await makeUser(db, 'Fundacion Limpia', { role: 'organization', province: 'Distrito Nacional' });
 const ong2 = await makeUser(db, 'Otra ONG', { role: 'organization' });
@@ -83,10 +85,14 @@ await fails('No se puede revisar dos veces la misma solicitud', () => as(db, adm
 
 // ------------------------------------------------------------------ roles
 sec('Roles y voluntariado (RF-03)');
-await ok('Ciudadano solicita ser voluntario', () => as(db, vecina, `select * from request_volunteer_role()`), (r) => r.rows[0].verification_status === 'pending' ? null : 'no pendiente');
-await fails('Rechazar sin motivo no se permite', () => as(db, admin, `select review_volunteer_request($1, false, '')`, [vecina]), 'motivo');
-await ok('El administrador aprueba al voluntario', async () => { await as(db, admin, `select review_volunteer_request($1, true, null)`, [vecina]); return one(`select role from profiles where id=$1`, [vecina]); }, (p) => p.role === 'volunteer' ? null : p.role);
-await db.query(`update profiles set role='citizen', verification_status='not_required' where id=$1`, [vecina]);
+await ok('Un ciudadano activa voluntariado sin verificación', async () => { await as(db, vecina, `select activate_volunteer_role()`); return one(`select role, verification_status from profiles where id=$1`, [vecina]); }, (p) => p.role === 'volunteer' && p.verification_status === 'not_required' ? null : JSON.stringify(p));
+await fails('La función de aprobación de voluntariado ya no existe', () => as(db, admin, `select review_volunteer_request($1, true, null)`, [vecina]), 'does not exist');
+await db.query(`update profiles set role='citizen', requested_role='citizen', verification_status='not_required' where id=$1`, [vecina]);
+const googleVolunteer = (await db.query(`insert into auth.users (email, raw_app_meta_data, raw_user_meta_data) values ('google-volunteer@x.do', '{"provider":"google"}', '{"full_name":"Google Volunteer"}') returning id`)).rows[0].id;
+await ok('Google crea un perfil que espera la elección de rol', () => one(`select oauth_role_pending from profiles where id=$1`, [googleVolunteer]), (p) => p.oauth_role_pending ? null : 'no está pendiente');
+await ok('La selección previa al OAuth activa voluntariado en cuenta nueva', async () => { await as(db, googleVolunteer, `select choose_google_signup_role('volunteer')`); return one(`select role, requested_role, verification_status, oauth_role_pending from profiles where id=$1`, [googleVolunteer]); }, (p) => p.role === 'volunteer' && p.requested_role === 'volunteer' && p.verification_status === 'not_required' && !p.oauth_role_pending ? null : JSON.stringify(p));
+await ok('Un perfil Google nuevo que elige institución conserva la revisión documental', async () => { const id = (await db.query(`insert into auth.users (email, raw_app_meta_data, raw_user_meta_data) values ('google-institution@x.do', '{"provider":"google"}', '{"full_name":"Google Institution"}') returning id`)).rows[0].id; await as(db, id, `select choose_google_signup_role('institution')`); return one(`select role, requested_role, verification_status, oauth_role_pending from profiles where id=$1`, [id]); }, (p) => p.role === 'citizen' && p.requested_role === 'institution' && p.verification_status === 'pending' && !p.oauth_role_pending ? null : JSON.stringify(p));
+await ok('Una cuenta existente no puede cambiar su rol con la elección de Google', async () => { await as(db, vecina, `select choose_google_signup_role('organization')`); return one(`select role, requested_role, verification_status from profiles where id=$1`, [vecina]); }, (p) => p.role === 'citizen' && p.requested_role === 'citizen' && p.verification_status === 'not_required' ? null : JSON.stringify(p));
 await fails('El administrador NO puede cambiarse su propio rol', () => as(db, admin, `select admin_set_user_role($1, 'citizen', null)`, [admin]), 'propio rol');
 await fails('Un ciudadano NO puede listar usuarios', () => as(db, autor, `select * from admin_list_users(null, null, 10)`), 'administrador');
 await ok('El administrador lista usuarios con su correo', () => as(db, admin, `select * from admin_list_users('carlos', null, 10)`), (r) => r.rows[0]?.email?.includes('@') ? null : 'sin correo');

@@ -44,8 +44,8 @@
   font-size: 20px;
 }
 
-.checkin--done { border-color: var(--crd-teal-line); background: var(--crd-teal-soft); .checkin__icon { background: var(--crd-teal); color: #fff; } }
-.checkin--failed { border-color: var(--crd-danger-line); background: var(--crd-danger-soft); .checkin__icon { background: var(--crd-danger); color: #fff; } }
+.checkin--done { border-color: var(--crd-teal-line); background: var(--crd-teal-soft); .checkin__icon { background: var(--crd-teal); color: var(--crd-on-teal); } }
+.checkin--failed { border-color: var(--crd-danger-line); background: var(--crd-danger-soft); .checkin__icon { background: var(--crd-danger); color: var(--crd-on-danger); } }
 .checkin--working { color: var(--crd-text-2); }
 
 // ---------- Contenido ----------
@@ -169,7 +169,7 @@
   }
   input:checked + span { background: var(--crd-teal); &::after { transform: translateX(20px); } }
   input:focus-visible + span { outline: 3px solid var(--crd-ink); outline-offset: 2px; }
-  input:disabled + span { opacity: .5; }
+  input:disabled + span { border: 1px solid var(--crd-text-3); opacity: 1; }
 }
 
 // ---------- Lateral ----------

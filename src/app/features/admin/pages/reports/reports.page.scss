@@ -27,7 +27,7 @@
   color: #fff;
   font: inherit;
   font-size: 13.5px;
-  &::placeholder { color: rgb(255 255 255 / 55%); }
+  &::placeholder { color: rgb(255 255 255 / 82%); opacity: 1; }
   &:focus { border-color: var(--crd-surface); outline: 0; }
 }
 
@@ -35,7 +35,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: rgb(255 255 255 / 75%);
+  color: rgb(255 255 255 / 88%);
   font: inherit;
   font-size: 13px;
   font-weight: 650;
@@ -52,7 +52,7 @@
 
 .table tbody tr.is-flagged td:first-child { box-shadow: inset 3px 0 0 var(--crd-danger); }
 
-.stale { color: #b46b06 !important; font-weight: 700; }
+.stale { color: var(--crd-sun-text) !important; font-weight: 700; }
 
 input[type='checkbox'] { width: 16px; height: 16px; accent-color: var(--crd-teal); cursor: pointer; }
 

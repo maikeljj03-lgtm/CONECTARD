@@ -25,7 +25,7 @@ export const PERMISSION_LABELS: Record<Permission, string> = {
   'resource.manage': 'Gestionar insumos y donaciones',
   'report.manage_status': 'Cambiar el estado de los reportes',
   'content.moderate': 'Moderar reportes y comentarios',
-  'verifications.review': 'Revisar verificaciones y voluntarios',
+  'verifications.review': 'Revisar solicitudes de ONG e instituciones',
   'users.manage': 'Administrar cuentas y roles',
 };
 

@@ -19,6 +19,7 @@ export const sessionGuard: CanActivateFn = async (_route, state) => {
   const params = new URLSearchParams(state.url.split('?')[1]?.split('#')[0] ?? '');
   const providerError = params.get('error_description') ?? params.get('error');
   if (providerError) {
+    auth.clearPendingGoogleRole();
     return router.createUrlTree(['/auth/login'], { queryParams: { auth_callback: 'failed', reason: providerError.slice(0, 200) } });
   }
 
@@ -30,18 +31,26 @@ export const sessionGuard: CanActivateFn = async (_route, state) => {
       return router.createUrlTree(['/auth/login'], { queryParams: { unverified: '1' } });
     }
     if (user) {
-      // En la página web, al volver de Google en un dispositivo nuevo se sigue pidiendo el código por correo.
-      // Solo en la app instalada se entra directo (eso lo hace NativeAuthService.completeNativeOAuth).
-      if (isAuthCallback && Capacitor.isNativePlatform()) auth.trustDevice(user.id);
+      const selectedGoogleRole = isAuthCallback ? await auth.applyPendingGoogleRole() : null;
+      if (isAuthCallback) {
+        // La versión nativa confía el dispositivo en NativeAuthService; la web conserva el OTP.
+        if (Capacitor.isNativePlatform()) auth.trustDevice(user.id);
+      }
       const verification = await requireTrustedDevice(auth, router, user);
       if (verification) return verification;
       auth.cacheAuthenticatedUser(user);
       // Al volver de Google (?code=...) se entra directo a la homepage.
       // Al volver de Google: a la página de origen (si la había) o al inicio.
-      if (isAuthCallback) return router.parseUrl(consumeReturnUrl() ?? '/inicio');
+      if (isAuthCallback) {
+        if (selectedGoogleRole === 'organization' || selectedGoogleRole === 'institution') {
+          return router.parseUrl('/verificacion?bienvenida=1');
+        }
+        return router.parseUrl(consumeReturnUrl() ?? '/inicio');
+      }
     }
     return true;
   } catch {
+    if (isAuthCallback) auth.clearPendingGoogleRole();
     // Si Supabase no responde, la página pública sigue funcionando sin sesión.
     return isAuthCallback
       ? router.createUrlTree(['/auth/login'], { queryParams: { auth_callback: 'failed' } })

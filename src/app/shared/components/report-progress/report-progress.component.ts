@@ -40,7 +40,8 @@ export class ReportProgressComponent implements OnChanges {
   readonly statusColors = STATUS_COLORS;
 
   get stepIndex(): number {
-    return this.lifecycle.indexOf(this.report.status);
+    // "reportado" solo queda por compatibilidad con filas antiguas.
+    return this.lifecycle.indexOf(this.report.status === 'reportado' ? 'en_revision' : this.report.status);
   }
 
   get afterImage(): string | null {
@@ -89,7 +90,7 @@ export class ReportProgressComponent implements OnChanges {
 
   changeLabel(change: ReportStatusChange): string {
     if (!change.from_status) return 'Reporte creado';
-    if (change.to_status === 'reportado' && change.from_status === 'rechazado') return 'Restaurado';
+    if (change.to_status === 'en_revision' && change.from_status === 'rechazado') return 'Devuelto a revisión';
     return this.statusLabels[change.to_status] ?? change.to_status;
   }
 }

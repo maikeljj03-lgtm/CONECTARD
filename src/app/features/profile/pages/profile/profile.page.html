@@ -1,7 +1,7 @@
 <ion-content class="app-content">
   <app-topbar></app-topbar>
 
-  <main class="page">
+  <main class="page profile-page">
     @if (loading) {
       <div class="page-state"><span class="spinner"></span><p>{{ 'rf56.profile.loading' | t }}</p></div>
     } @else if (loadError) {
@@ -48,21 +48,16 @@
           </div>
 
           <!-- Voluntariado (RF-03) -->
-          @if (profile.role === 'citizen' || volunteerPending || volunteerRejected) {
+          @if (profile.role === 'citizen' || profile.role === 'volunteer') {
             <div class="identity__section">
               <h3>{{ 'rf56.profile.volunteer' | t }}</h3>
-              @if (volunteerPending) {
-                <p class="status-line status-line--wait"><app-icon name="clock"></app-icon> Tu solicitud para ser voluntario está en revisión.</p>
+              @if (profile.role === 'volunteer') {
+                <p class="status-line status-line--ok"><app-icon name="heart"></app-icon> Tu perfil de voluntario está activo. Ya puedes sumarte a reportes y jornadas.</p>
               } @else {
-                @if (volunteerRejected) {
-                  <p class="status-line status-line--bad"><app-icon name="alert-circle"></app-icon> Tu solicitud de voluntariado fue rechazada.@if (profile.role_review_notes) { Motivo: {{ profile.role_review_notes }} }</p>
-                }
-                @if (canRequestVolunteer) {
-                  <p class="muted">Súmate a jornadas y soluciones en tu comunidad. Un administrador revisará tu solicitud.</p>
-                  <button type="button" class="btn btn--ghost btn--block" (click)="requestVolunteer()" [disabled]="requestingVolunteer">
-                    @if (requestingVolunteer) { <span class="spinner spinner--sm"></span> } @else { <app-icon name="heart"></app-icon> } {{ volunteerRejected ? 'Volver a solicitarlo' : 'Quiero ser voluntario' }}
-                  </button>
-                }
+                <p class="muted">Activa el perfil de voluntario para sumarte a reportes y jornadas.</p>
+                <button type="button" class="btn btn--ghost btn--block" (click)="activateVolunteer()" [disabled]="requestingVolunteer">
+                  @if (requestingVolunteer) { <span class="spinner spinner--sm"></span> } @else { <app-icon name="heart"></app-icon> } Quiero ser voluntario
+                </button>
               }
             </div>
           }
@@ -117,13 +112,42 @@
               <h3 class="progress-card__subtitle">Medallas <small>{{ progress.badges.length }}/{{ badges.length }}</small></h3>
               <ul class="medals">
                 @for (badge of badges; track badge.id) {
-                  <li class="medal" [class.is-earned]="hasBadge(badge.id)" [title]="badge.description">
-                    <span class="medal__icon"><app-icon [name]="badge.icon"></app-icon></span>
-                    <strong>{{ badge.name }}</strong>
-                    <small>@if (hasBadge(badge.id)) { {{ badge.description }} } @else { {{ badgeCount(badge.action) > badge.needed ? badge.needed : badgeCount(badge.action) }}/{{ badge.needed }} }</small>
+                  <li>
+                    <button type="button" class="medal" [class.is-earned]="hasBadge(badge.id)"
+                      [class.is-selected]="selectedBadgeId === badge.id" [attr.aria-pressed]="selectedBadgeId === badge.id"
+                      [title]="badge.description" (click)="selectBadge(badge.id)">
+                      <span class="medal__icon"><app-icon [name]="badge.icon"></app-icon></span>
+                      <strong>{{ badge.name }}</strong>
+                      <small>@if (hasBadge(badge.id)) { {{ badge.description }} } @else { {{ badgeProgress(badge) }}/{{ badge.needed }} }</small>
+                    </button>
                   </li>
                 }
               </ul>
+              @if (selectedBadge; as badge) {
+                <section class="medal-detail" aria-live="polite" [attr.aria-labelledby]="'medal-detail-title-' + badge.id">
+                  <div class="medal-detail__heading">
+                    <span class="medal__icon" [class.is-earned]="hasBadge(badge.id)"><app-icon [name]="badge.icon"></app-icon></span>
+                    <div>
+                      <p class="progress-card__kicker">{{ 'profile.badges.detailTitle' | t }}</p>
+                      <h4 [id]="'medal-detail-title-' + badge.id">{{ badge.name }}</h4>
+                    </div>
+                    <button type="button" class="medal-detail__close" [attr.aria-label]="'profile.badges.close' | t" (click)="selectedBadgeId = null">×</button>
+                  </div>
+                  @if (hasBadge(badge.id)) {
+                    <p class="medal-detail__earned"><app-icon name="check-circle"></app-icon> {{ 'profile.badges.earned' | t }}</p>
+                  } @else {
+                    <p class="medal-detail__label">{{ 'profile.badges.nextStep' | t }}</p>
+                    <p class="medal-detail__guide">{{ badgeGuideKeys[badge.id] | t }}</p>
+                  }
+                  <div class="medal-detail__progress-label">
+                    <span>{{ 'profile.badges.progress' | t }}</span>
+                    <strong>{{ hasBadge(badge.id) ? badge.needed : badgeProgress(badge) }}/{{ badge.needed }}</strong>
+                  </div>
+                  <div class="medal-detail__bar" role="progressbar" [attr.aria-valuenow]="hasBadge(badge.id) ? badge.needed : badgeProgress(badge)" [attr.aria-valuemin]="0" [attr.aria-valuemax]="badge.needed" [attr.aria-label]="('profile.badges.progress' | t) + ': ' + (hasBadge(badge.id) ? badge.needed : badgeProgress(badge)) + '/' + badge.needed">
+                    <span [style.width.%]="hasBadge(badge.id) ? 100 : (badgeProgress(badge) / badge.needed) * 100"></span>
+                  </div>
+                </section>
+              }
             </section>
           }
 
@@ -223,6 +247,41 @@
               <p class="muted">Aún no has creado reportes.</p>
             }
           </section>
+
+          @if (profile.role === 'volunteer') {
+            <section class="card" aria-labelledby="joined-reports-title">
+              <div class="card__head">
+                <h2 class="card__title" id="joined-reports-title">{{ 'rf56.profile.joinedReports' | t }}</h2>
+                <span class="badge badge--teal">{{ joinedReports.length }}</span>
+              </div>
+              @if (joinedReportsError) {
+                <p class="muted" role="alert">{{ joinedReportsError }}</p>
+              } @else if (joinedReports.length) {
+                <div class="joined-reports">
+                  @for (report of joinedReports; track report.id) {
+                    <a class="list-row joined-report" [routerLink]="['/reporte', report.id]">
+                      <span class="joined-report__icon"><app-icon name="heart"></app-icon></span>
+                      <span class="list-row__body">
+                        <strong>{{ report.title }}</strong>
+                        <small>{{ categoryLabel(report.category) }} · {{ report.created_at | date: 'd MMM y' }}</small>
+                        @if (report.sector || report.municipality || report.province) {
+                          <small>{{ report.sector ? report.sector + ', ' : '' }}{{ report.municipality ? report.municipality + ', ' : '' }}{{ report.province }}</small>
+                        }
+                      </span>
+                      <span class="badge">{{ statusLabels[report.status] }}</span>
+                      <app-icon class="joined-report__arrow" name="arrow-right"></app-icon>
+                    </a>
+                  }
+                </div>
+              } @else {
+                <div class="joined-reports__empty">
+                  <span><app-icon name="heart"></app-icon></span>
+                  <p>{{ 'rf56.profile.joinedReportsEmpty' | t }}</p>
+                  <a class="btn btn--ghost btn--sm" routerLink="/explorar">{{ 'rf56.profile.findReports' | t }}</a>
+                </div>
+              }
+            </section>
+          }
         </div>
       </div>
     }

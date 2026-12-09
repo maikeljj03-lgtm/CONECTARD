@@ -65,6 +65,7 @@ export class ReportDetailPage implements OnInit {
   actionError = '';
   supporting = false;
   joining = false;
+  confirmingResolution = false;
 
   /** RF-63: encuesta de satisfacción. */
   survey: { rating: number; solved: boolean; comment: string | null; created_at: string } | null = null;
@@ -80,7 +81,7 @@ export class ReportDetailPage implements OnInit {
     const id = this.route.snapshot.paramMap.get('id') ?? '';
     try {
       const [report, role] = await Promise.all([
-        this.reportsService.getPublic(id),
+        this.loadReportForViewer(id),
         this.signedIn ? this.roles.currentRole().catch(() => null) : Promise.resolve(null),
       ]);
       this.role = role;
@@ -125,7 +126,7 @@ export class ReportDetailPage implements OnInit {
   private async refreshReport(id: string): Promise<void> {
     this.signedIn = !!this.auth.getCachedCurrentUser();
     const [report, volunteers, role, media, events] = await Promise.allSettled([
-      this.reportsService.getPublic(id),
+      this.loadReportForViewer(id),
       this.community.listVolunteers(id),
       this.signedIn ? this.roles.currentRole() : Promise.resolve(null),
       this.mediaService.listForReport(id),
@@ -143,6 +144,11 @@ export class ReportDetailPage implements OnInit {
     if (events.status === 'fulfilled') this.events = events.value;
     if (this.report?.is_mine && this.report.status === 'resuelto' && !this.survey) await this.loadSurvey(id);
     this.changeDetector.markForCheck();
+  }
+
+  private async loadReportForViewer(id: string): Promise<PublicReport | null> {
+    const published = await this.reportsService.getPublic(id);
+    return published ?? this.reportsService.getOwnPrivate(id);
   }
 
   // ---------- RF-58, RF-59, RF-63 ----------
@@ -217,6 +223,10 @@ export class ReportDetailPage implements OnInit {
     return !!this.report?.is_mine && isReportEditable(this.report);
   }
 
+  get canConfirmResolution(): boolean {
+    return !!this.report?.is_mine && this.report.status === 'en_proceso';
+  }
+
   /** Solo quien es voluntario, ONG o administrador puede sumarse. */
   get canJoinRole(): boolean {
     return this.role === 'volunteer' || this.role === 'organization' || this.role === 'administrator';
@@ -284,6 +294,24 @@ export class ReportDetailPage implements OnInit {
       this.actionError = friendlyDataError(error);
     } finally {
       this.joining = false;
+      this.changeDetector.markForCheck();
+    }
+  }
+
+  async confirmResolution(): Promise<void> {
+    const report = this.report;
+    if (!report || !this.canConfirmResolution || this.confirmingResolution) return;
+    if (!window.confirm('¿Confirmas que este problema ya fue resuelto? El reporte se marcará como resuelto y se cerrará para nuevas interacciones.')) return;
+    this.confirmingResolution = true;
+    this.actionError = '';
+    try {
+      await this.reportsService.setStatus(report.id, 'resuelto', 'Solución confirmada por quien creó el reporte.');
+      this.report = { ...report, status: 'resuelto' };
+      await this.loadSurvey(report.id);
+    } catch (error) {
+      this.actionError = friendlyDataError(error);
+    } finally {
+      this.confirmingResolution = false;
       this.changeDetector.markForCheck();
     }
   }

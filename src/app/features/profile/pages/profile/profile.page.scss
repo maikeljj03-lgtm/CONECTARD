@@ -2,6 +2,26 @@
 
 .card.progress-card { display: grid; gap: 14px; background: linear-gradient(160deg, var(--crd-surface) 55%, var(--crd-teal-soft)); }
 
+// Refuerza el contraste de toda la página de Perfil, también en tema oscuro.
+.profile-page {
+  .field__control,
+  .textarea { border-color: var(--crd-text-3); }
+
+  .field__control input::placeholder,
+  .textarea::placeholder { color: var(--crd-text-3); opacity: 1; }
+
+  .btn:disabled {
+    border-color: var(--crd-text-3);
+    background: var(--crd-surface-3);
+    color: var(--crd-ink);
+    opacity: 1;
+    box-shadow: none;
+  }
+
+  .switch span { background: var(--crd-text-3); }
+  .switch input:disabled + span { border: 1px solid var(--crd-text-3); opacity: 1; }
+}
+
 .progress-card__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
 .progress-card__level { display: flex; align-items: center; gap: 14px; h2 { margin: 0; color: var(--crd-ink); font-family: var(--crd-font-display); font-size: 24px; } }
 
@@ -59,20 +79,30 @@
 }
 
 .medal {
+  appearance: none;
+  width: 100%;
+  min-height: 132px;
   display: grid;
   justify-items: center;
   gap: 4px;
   padding: 12px 8px;
-  border: 1px dashed var(--crd-border-strong);
+  border: 1px dashed var(--crd-text-3);
   border-radius: 16px;
-  background: rgb(255 255 255 / 70%);
+  background: var(--crd-surface-2);
+  color: var(--crd-ink);
+  font: inherit;
   text-align: center;
-  opacity: .6;
+  opacity: 1;
+  cursor: pointer;
+  transition: transform .16s ease, border-color .16s ease, background .16s ease, opacity .16s ease;
 
   strong { color: var(--crd-ink); font-size: 12.5px; line-height: 1.25; }
   small { color: var(--crd-text-3); font-size: 11.5px; line-height: 1.3; }
 
-  &.is-earned { border-style: solid; border-color: var(--crd-sun-line, #ecd29a); background: var(--crd-surface); opacity: 1; }
+  &.is-earned { border-style: solid; border-color: var(--crd-sun-text); background: var(--crd-surface); }
+  &:hover { transform: translateY(-2px); }
+  &:focus-visible { outline: 3px solid var(--crd-teal); outline-offset: 2px; }
+  &.is-selected { border-color: var(--crd-teal); box-shadow: 0 0 0 2px color-mix(in srgb, var(--crd-teal) 18%, transparent); }
 }
 
 .medal__icon {
@@ -82,13 +112,95 @@
   place-items: center;
   border-radius: 50%;
   background: var(--crd-surface-3);
-  color: var(--crd-text-3);
+  color: var(--crd-text-2);
   font-size: 17px;
 }
 
-.medal.is-earned .medal__icon { background: linear-gradient(145deg, #f6d27a, #d4a017); color: #fff; box-shadow: 0 4px 12px rgb(212 160 23 / 35%); }
+.medal.is-earned .medal__icon { background: linear-gradient(145deg, #f6d27a, #d4a017); color: #13282b; box-shadow: 0 4px 12px rgb(212 160 23 / 35%); }
+
+.medal-detail {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid var(--crd-border-strong);
+  border-radius: 16px;
+  background: var(--crd-surface);
+  animation: medal-detail-in .2s ease-out;
+}
+
+.medal-detail__heading { display: flex; align-items: center; gap: 12px; }
+.medal-detail__heading .medal__icon { flex: none; }
+.medal-detail__heading .medal__icon.is-earned { background: linear-gradient(145deg, #f6d27a, #d4a017); color: #13282b; }
+.medal-detail__heading h4 { margin: 2px 0 0; color: var(--crd-ink); font-size: 17px; }
+.medal-detail__heading .progress-card__kicker { margin: 0; }
+
+.medal-detail__close {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  margin-left: auto;
+  place-items: center;
+  border: 1px solid var(--crd-border-strong);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--crd-text-2);
+  font-size: 24px;
+  cursor: pointer;
+  &:focus-visible { outline: 3px solid var(--crd-teal); outline-offset: 2px; }
+}
+
+.medal-detail__label { margin: 0; color: var(--crd-ink); font-size: 13px; font-weight: 700; }
+.medal-detail__guide { margin: -6px 0 0; color: var(--crd-text-2); font-size: 14px; line-height: 1.5; }
+.medal-detail__earned { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--crd-teal-text); font-weight: 700; }
+.medal-detail__progress-label { display: flex; justify-content: space-between; gap: 12px; margin-top: 2px; color: var(--crd-text-2); font-size: 12.5px; }
+.medal-detail__progress-label strong { color: var(--crd-ink); }
+.medal-detail__bar { height: 8px; overflow: hidden; border-radius: 999px; background: var(--crd-surface-3); }
+.medal-detail__bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--crd-teal), #3cc8bf); transition: width .3s ease; }
+
+@keyframes medal-detail-in { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
 
 .prefs { display: grid; gap: 4px; }
+
+.joined-reports { display: grid; }
+
+.joined-report {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: inherit;
+  text-decoration: none;
+  transition: background .18s ease;
+
+  &:hover { background: var(--crd-surface-2, #f8f6f1); }
+  &:focus-visible { outline: 3px solid var(--crd-teal); outline-offset: 2px; border-radius: 12px; }
+  .list-row__body { min-width: 0; }
+  .list-row__body strong { display: block; overflow: hidden; color: var(--crd-ink); text-overflow: ellipsis; white-space: nowrap; }
+  .list-row__body small { display: block; }
+}
+
+.joined-report__icon,
+.joined-reports__empty > span {
+  display: grid;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--crd-teal-soft);
+  color: var(--crd-teal-text);
+}
+
+.joined-report__arrow { flex: none; color: var(--crd-text-3); }
+
+.joined-reports__empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 24px 12px 12px;
+  text-align: center;
+
+  p { margin: 0; color: var(--crd-text-2); }
+}
 
 .pref {
   display: flex;

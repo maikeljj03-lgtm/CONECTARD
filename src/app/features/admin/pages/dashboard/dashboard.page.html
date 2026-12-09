@@ -14,13 +14,9 @@
         <span class="queue__icon"><app-icon name="shield-check"></app-icon></span>
         <strong [appCountUp]="data.queues.verifications"></strong><small>Verificaciones de ONG e instituciones</small>
       </a>
-      <a class="queue" [class.is-hot]="data.queues.volunteers" routerLink="/admin/voluntarios">
-        <span class="queue__icon"><app-icon name="heart"></app-icon></span>
-        <strong [appCountUp]="data.queues.volunteers"></strong><small>Solicitudes de voluntariado</small>
-      </a>
-      <a class="queue queue--warn" [class.is-hot]="data.queues.stale_reports" routerLink="/admin/reportes" [queryParams]="{ estado: 'reportado' }">
+      <a class="queue queue--warn" [class.is-hot]="data.queues.pending_approval" routerLink="/admin/reportes" [queryParams]="{ estado: 'en_revision' }">
         <span class="queue__icon"><app-icon name="clock"></app-icon></span>
-        <strong [appCountUp]="data.queues.stale_reports"></strong><small>Reportes sin atender hace +7 días</small>
+        <strong [appCountUp]="data.queues.pending_approval"></strong><small>Reportes pendientes de aprobación</small>
       </a>
       <a class="queue queue--warn" [class.is-hot]="data.queues.unassigned" routerLink="/admin/reportes" [queryParams]="{ responsable: 'sin_asignar' }">
         <span class="queue__icon"><app-icon name="landmark"></app-icon></span>

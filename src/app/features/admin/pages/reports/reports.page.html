@@ -33,8 +33,9 @@
   <div class="bulk">
     <strong>{{ selected.size }} {{ selected.size === 1 ? 'seleccionado' : 'seleccionados' }}</strong>
     <input class="bulk__reason" type="text" maxlength="500" placeholder="Motivo del rechazo (se muestra en el historial)" [value]="bulkReason" (input)="bulkReason = $any($event.target).value" />
+    @if (hasPendingSelection) { <button type="button" class="btn btn--primary btn--sm" (click)="bulk('aceptar')" [disabled]="bulkBusy"><app-icon name="check"></app-icon> Aceptar y publicar</button> }
     <button type="button" class="btn btn--danger btn--sm" (click)="bulk('rechazar')" [disabled]="bulkBusy"><app-icon name="x"></app-icon> Rechazar</button>
-    <button type="button" class="btn btn--ghost btn--sm" (click)="bulk('restaurar')" [disabled]="bulkBusy"><app-icon name="refresh"></app-icon> Restaurar</button>
+    <button type="button" class="btn btn--ghost btn--sm" (click)="bulk('restaurar')" [disabled]="bulkBusy"><app-icon name="refresh"></app-icon> Devolver a revisión</button>
     <button type="button" class="link" (click)="selected.clear()">Quitar selección</button>
   </div>
 }
@@ -62,6 +63,11 @@
             <small><app-icon [name]="categoryIcon(row.category)"></app-icon> {{ categoryLabel(row.category) }}
               @if (row.pending_flags) { <span class="chip chip--danger"><app-icon name="flag"></app-icon> {{ row.pending_flags }}</span> }
             </small>
+            @if (row.status === 'en_revision' || row.status === 'reportado') {
+              <button type="button" class="btn btn--primary btn--sm" (click)="approve(row)" [disabled]="approvingId !== null" [attr.aria-label]="'Aceptar y publicar ' + row.title">
+                @if (approvingId === row.id) { <span class="spinner spinner--sm"></span> } @else { <app-icon name="check"></app-icon> } Aceptar y publicar
+              </button>
+            }
             @if (row.possible_duplicate_of && !row.duplicate_review) {
               <button type="button" class="chip chip--sun chip--button" (click)="openReview(row)" [title]="'Parecido a: ' + (row.duplicate_title || 'otro reporte') + '. Toca para revisarlo.'"><app-icon name="link"></app-icon> Posible duplicado</button>
             } @else if (row.duplicate_review === 'unido') {
@@ -93,7 +99,7 @@
           <td class="cell-social"><span title="Me afecta"><app-icon name="thumbs-up"></app-icon> {{ row.support_count }}</span><span title="Comentarios"><app-icon name="message"></app-icon> {{ row.comment_count }}</span></td>
           <td class="cell-date">
             {{ row.created_at | date: 'd MMM y' }}
-            @if (row.status === 'reportado' && daysOpen(row) >= 7) { <small class="stale">{{ daysOpen(row) }} días sin atender</small> }
+            @if ((row.status === 'en_revision' || row.status === 'reportado') && daysOpen(row) >= 7) { <small class="stale">{{ daysOpen(row) }} días pendiente de aprobación</small> }
           </td>
         </tr>
       } @empty {

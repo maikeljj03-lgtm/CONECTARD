@@ -59,14 +59,20 @@ export class NativeAuthService {
     if (result.kind === 'other') return;
     await Browser.close().catch(() => undefined);
     if (result.kind === 'error') {
+      this.auth.clearPendingGoogleRole();
       await this.router.navigate(['/auth/login'], { queryParams: { auth_callback: 'failed', reason: result.reason } });
       return;
     }
     try {
-      await this.auth.completeNativeOAuth(result.code);
-      // Inicio, o la pantalla para crear la contraseña nueva si venía del correo de recuperación.
-      await this.router.navigateByUrl(takeNativeAuthNext(), { replaceUrl: true });
+      const selectedRole = await this.auth.completeNativeOAuth(result.code);
+      // Conserva destinos de confirmación y recuperación; el rol recién elegido completa su alta.
+      const next = takeNativeAuthNext();
+      const destination = next === '/inicio' && (selectedRole === 'organization' || selectedRole === 'institution')
+        ? '/verificacion?bienvenida=1'
+        : next;
+      await this.router.navigateByUrl(destination, { replaceUrl: true });
     } catch {
+      this.auth.clearPendingGoogleRole();
       await this.router.navigate(['/auth/login'], { queryParams: { auth_callback: 'failed' } });
     }
   }

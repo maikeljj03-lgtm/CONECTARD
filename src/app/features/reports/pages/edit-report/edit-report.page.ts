@@ -62,8 +62,8 @@ export class EditReportPage implements OnInit {
         this.blocked = 'No encontramos este reporte entre los tuyos.';
       } else if (!isReportEditable(report)) {
         this.report = report;
-        this.blocked = report.status !== 'reportado'
-          ? 'Este reporte ya lo está atendiendo una institución, por eso no se puede editar.'
+        this.blocked = report.status !== 'reportado' && report.status !== 'en_revision'
+          ? 'Este reporte ya fue aprobado o cerrado, por eso no se puede editar.'
           : `Pasaron las ${this.editHours} horas para editar este reporte.`;
       } else {
         this.report = report;

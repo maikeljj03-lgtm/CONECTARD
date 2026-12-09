@@ -7,7 +7,7 @@ import { guestOnlyGuard } from './session.guard';
 let trusted = new Set<string>();
 let otpSent: string[] = [];
 
-function authStub(user: { id: string; email: string; email_confirmed_at: string } | null) {
+function authStub(user: { id: string; email: string; email_confirmed_at: string } | null, selectedRole: string | null = null) {
   return {
     initialize: async () => undefined,
     getCurrentUser: async () => user,
@@ -15,14 +15,16 @@ function authStub(user: { id: string; email: string; email_confirmed_at: string 
     cacheAuthenticatedUser: () => undefined,
     isDeviceTrusted: (id: string) => trusted.has(id) || id === 'u1',
     trustDevice: (id: string) => void trusted.add(id),
+    applyPendingGoogleRole: async () => selectedRole,
+    clearPendingGoogleRole: () => undefined,
     signOut: async () => ({ error: null }),
     startDeviceVerification: async (email: string) => void otpSent.push(email),
   };
 }
 
-async function run(url: string, user: Parameters<typeof authStub>[0]) {
+async function run(url: string, user: Parameters<typeof authStub>[0], selectedRole: string | null = null) {
   TestBed.resetTestingModule();
-  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthService, useValue: authStub(user) }] });
+  TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: AuthService, useValue: authStub(user, selectedRole) }] });
   const result = await TestBed.runInInjectionContext(() => guestOnlyGuard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot));
   const router = TestBed.inject(Router);
   return result instanceof UrlTree ? router.serializeUrl(result) : result;
@@ -65,6 +67,11 @@ describe('Regreso de Google en un dispositivo nuevo', () => {
     expect(await run('/landing?code=abc123', fresh)).toBe('/auth/verify-login');
     expect(otpSent).toEqual(['luis@gmail.com']);
     expect(trusted.has('u2')).toBe(false);
+  });
+
+  it('al elegir una institución nueva dirige a completar la verificación', async () => {
+    expect(await run('/landing?code=abc123', fresh, 'institution')).toBe('/verificacion?bienvenida=1');
+    expect(otpSent).toEqual([]);
   });
 
   it('entrar sin venir de Google en un dispositivo nuevo sí pide el código', async () => {

@@ -39,7 +39,7 @@ svg { display: block; width: 100%; height: 220px; overflow: visible; cursor: cro
   transform: translateX(12px);
   box-shadow: var(--crd-shadow-lg);
 
-  strong { font-size: 12px; opacity: .8; }
+  strong { color: var(--crd-text-2); font-size: 12px; }
   span { display: flex; align-items: center; gap: 6px; }
   i { width: 8px; height: 8px; border-radius: 50%; }
   b { margin-left: auto; padding-left: 10px; }

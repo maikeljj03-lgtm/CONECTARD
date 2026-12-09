@@ -3,10 +3,13 @@
 
   <main class="page page--narrow my-reports">
     <a class="back-link" routerLink="/inicio"><app-icon name="arrow-left"></app-icon> Inicio</a>
-    <header class="page-head">
-      <p class="page-kicker">Mis reportes</p>
-      <h1>Lo que has reportado</h1>
-      <p>Sigue el avance de cada reporte. Puedes editarlo o eliminarlo durante las primeras {{ editHours }} horas, mientras nadie lo esté atendiendo.</p>
+    <header class="page-head my-reports__header">
+      <div class="my-reports__intro">
+        <p class="page-kicker">Mis reportes</p>
+        <h1>Lo que has reportado</h1>
+        <p>Sigue el avance de cada reporte. Puedes editarlo o eliminarlo durante las primeras {{ editHours }} horas, mientras nadie lo esté atendiendo.</p>
+      </div>
+      <a class="btn btn--primary my-reports__create" routerLink="/reportes/nuevo"><app-icon name="plus"></app-icon> {{ 'reports.createNew' | t }}</a>
     </header>
 
     @if (!loading && reports.length) {

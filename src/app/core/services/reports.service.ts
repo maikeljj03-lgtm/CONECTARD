@@ -20,6 +20,9 @@ export const PUBLIC_REPORT_COLUMNS = [
   'created_at', 'assigned_institution_name', 'assigned_to_me', 'merged_into', 'source', 'land_status', 'survey_rating',
 ].join(',');
 
+/** Estados que deben salir en mapas, listados y enlaces públicos, incluso en sesión admin. */
+const PUBLISHED_REPORT_STATUSES: ReportStatus[] = ['en_proceso', 'resuelto'];
+
 @Injectable({ providedIn: 'root' })
 export class ReportsService {
   private readonly auth = inject(AuthService);
@@ -63,10 +66,12 @@ export class ReportsService {
     return (data ?? []) as MyReport[];
   }
 
-  /** Un reporte propio (o cualquiera, si es administrador). */
+  /** Un reporte propio, incluso cuando sigue pendiente de aprobación. */
   async getMine(id: string): Promise<MyReport | null> {
     const client = await this.auth.supabase();
-    const { data, error } = await client.from('reports').select('*').eq('id', id).maybeSingle();
+    const user = await this.auth.getCurrentUser();
+    if (!user) return null;
+    const { data, error } = await client.from('reports').select('*').eq('id', id).eq('author_id', user.id).maybeSingle();
     if (error) throw error;
     return data as MyReport | null;
   }
@@ -150,7 +155,8 @@ export class ReportsService {
   async listPublicByIds(ids: string[]): Promise<PublicReport[]> {
     if (!ids.length) return [];
     const client = await this.auth.supabase();
-    const { data, error } = await client.from('public_reports').select(PUBLIC_REPORT_COLUMNS).in('id', ids);
+    const { data, error } = await client.from('public_reports').select(PUBLIC_REPORT_COLUMNS)
+      .in('id', ids).in('status', PUBLISHED_REPORT_STATUSES);
     if (error) throw error;
     return (data ?? []) as unknown as PublicReport[];
   }
@@ -175,7 +181,19 @@ export class ReportsService {
   /** Cómo ve el público un reporte (sirve para comprobar el anonimato). */
   async getPublic(id: string): Promise<PublicReport | null> {
     const client = await this.auth.supabase();
-    const { data, error } = await client.from('public_reports').select(PUBLIC_REPORT_COLUMNS).eq('id', id).maybeSingle();
+    const { data, error } = await client.from('public_reports').select(PUBLIC_REPORT_COLUMNS)
+      .eq('id', id).in('status', PUBLISHED_REPORT_STATUSES).maybeSingle();
+    if (error) throw error;
+    return data as unknown as PublicReport | null;
+  }
+
+  /** Permite al autor ver su reporte pendiente sin convertirlo en contenido público. */
+  async getOwnPrivate(id: string): Promise<PublicReport | null> {
+    const client = await this.auth.supabase();
+    const user = await this.auth.getCurrentUser();
+    if (!user) return null;
+    const { data, error } = await client.from('public_reports').select(PUBLIC_REPORT_COLUMNS)
+      .eq('id', id).eq('is_mine', true).maybeSingle();
     if (error) throw error;
     return data as unknown as PublicReport | null;
   }
@@ -184,6 +202,7 @@ export class ReportsService {
   async listPublic(filters: PublicReportFilters = {}): Promise<PublicReport[]> {
     const client = await this.auth.supabase();
     let query = client.from('public_reports').select(PUBLIC_REPORT_COLUMNS);
+    query = query.in('status', PUBLISHED_REPORT_STATUSES);
     if (filters.category) query = query.eq('category', filters.category);
     if (filters.status) query = query.eq('status', filters.status);
     if (filters.province) query = query.eq('province', filters.province);
@@ -220,6 +239,7 @@ export class ReportsService {
     const statuses: ReportStatus[] = ['reportado', 'en_revision', 'en_proceso', 'resuelto', 'rechazado'];
     const count = async (status?: ReportStatus) => {
       let query = client.from('public_reports').select('id', { count: 'exact', head: true });
+      query = query.in('status', PUBLISHED_REPORT_STATUSES);
       if (province) query = query.eq('province', province);
       if (status) query = query.eq('status', status);
       const { count: total, error } = await query;

@@ -248,8 +248,8 @@ export class NewReportPage implements OnInit, AfterViewInit, OnDestroy {
       this.similar = [];
       // Las fotos se suben después de crear el reporte: se guardan en la carpeta de ese reporte.
       if (this.media.length) await this.uploadMedia(this.media, 0);
-      // Se lee desde la vista pública para mostrar exactamente lo que verán los demás.
-      this.publicView = await this.reports.getPublic(this.created.id).catch(() => null);
+      // La vista de confirmación es privada para el autor hasta la aprobación.
+      this.publicView = await this.reports.getOwnPrivate(this.created.id).catch(() => null);
     } catch (error) {
       this.message = friendlyDataError(error);
     } finally {

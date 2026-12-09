@@ -4,7 +4,7 @@
     <a routerLink="/inicio" appActiveRoute="/inicio" [title]="'nav.home' | t"><app-icon name="home"></app-icon><span>{{ 'nav.home' | t }}</span></a>
     <a routerLink="/explorar" appActiveRoute="/explorar" [title]="'nav.explore' | t"><app-icon name="map"></app-icon><span>{{ 'nav.explore' | t }}</span></a>
     <a routerLink="/jornadas" appActiveRoute="/jornadas" [title]="'nav.events' | t"><app-icon name="calendar"></app-icon><span>{{ 'nav.events' | t }}</span></a>
-    <a routerLink="/reportes/nuevo" appActiveRoute="/reportes/nuevo" [title]="'nav.report' | t"><app-icon name="camera"></app-icon><span>{{ 'nav.report' | t }}</span></a>
+    <a *appCan="'report.create'" routerLink="/reportes/mios" appActiveRoute="/reportes/mios" [title]="'nav.report' | t"><app-icon name="file-text"></app-icon><span>{{ 'nav.report' | t }}</span></a>
     <a routerLink="/ranking" appActiveRoute="/ranking" [title]="'nav.ranking' | t"><app-icon name="trophy"></app-icon><span>{{ 'nav.ranking' | t }}</span></a>
     <a routerLink="/perfil" appActiveRoute="/perfil" [title]="'nav.profile' | t"><app-icon name="user"></app-icon><span>{{ 'nav.profile' | t }}</span></a>
     <a *appCan="'report.manage_status'" routerLink="/gestion" appActiveRoute="/gestion" [title]="'nav.manage' | t"><app-icon name="inbox"></app-icon><span>{{ 'nav.manage' | t }}</span></a>

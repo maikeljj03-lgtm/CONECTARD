@@ -18,7 +18,7 @@ export interface Profile {
   role: UserRole;
   requested_role: RequestedRole;
   verification_status: VerificationStatus;
-  /** Motivo de la última revisión de rol (por ejemplo, por qué se rechazó el voluntariado). */
+  /** Nota de la última acción administrativa sobre un rol verificado. */
   role_review_notes?: string | null;
   role_reviewed_at?: string | null;
   /** Aparecer en el ranking público (RF-38). */

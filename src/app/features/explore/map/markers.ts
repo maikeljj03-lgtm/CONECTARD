@@ -9,7 +9,7 @@ import { clusterSize, statusRing } from './clustering';
 // El HTML se arma solo con datos fijos de la app (colores, íconos y números); nada que
 // haya escrito un usuario se inserta como HTML.
 
-export const STATUS_ORDER = ['reportado', 'en_revision', 'en_proceso', 'resuelto', 'rechazado'];
+export const STATUS_ORDER = ['en_proceso', 'resuelto'];
 
 function categoryIcon(category: string): IconName {
   const icon = REPORT_CATEGORIES.find((item) => item.value === category)?.icon ?? 'more';

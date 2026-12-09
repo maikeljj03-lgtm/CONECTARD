@@ -9,7 +9,7 @@ import { STATUS_COLORS } from '../../../../shared/components/community-scene/com
 import type { ChartSeries } from '../../components/area-chart/area-chart.component';
 import type { DonutSegment } from '../../components/donut-chart/donut-chart.component';
 
-const STATUS_ORDER: ReportStatus[] = ['reportado', 'en_revision', 'en_proceso', 'resuelto', 'rechazado'];
+const STATUS_ORDER: ReportStatus[] = ['en_revision', 'en_proceso', 'resuelto', 'rechazado'];
 const ROLE_COLORS: Record<string, string> = {
   citizen: '#8a9693', volunteer: '#00b2a9', organization: '#e9a13b', institution: '#4d7fb8', administrator: '#13282b',
 };
@@ -119,7 +119,7 @@ export class AdminDashboardPage implements OnInit {
 
   get pendingTotal(): number {
     const q = this.data?.queues;
-    return q ? q.flags + q.verifications + q.volunteers : 0;
+    return q ? q.flags + q.verifications : 0;
   }
 
   categoryLabel(value: string): string {

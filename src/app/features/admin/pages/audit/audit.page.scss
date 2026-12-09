@@ -41,9 +41,9 @@
   &:last-child { border-bottom: 0; }
 }
 
-.timeline__item--bloquear, .timeline__item--eliminar_comentario, .timeline__item--cancelar_jornada { --tone: var(--crd-danger); }
-.timeline__item--estado_reporte, .timeline__item--resolver_denuncias { --tone: #e9a13b; }
-.timeline__item--cambiar_rol, .timeline__item--revisar_verificacion, .timeline__item--revisar_voluntario { --tone: #4d7fb8; }
+.timeline__item--bloquear, .timeline__item--eliminar_comentario, .timeline__item--cancelar_jornada { --tone: var(--crd-danger-text); --tone-bg: var(--crd-danger-soft); }
+.timeline__item--estado_reporte, .timeline__item--resolver_denuncias { --tone: var(--crd-sun-text); --tone-bg: var(--crd-sun-soft); }
+.timeline__item--cambiar_rol, .timeline__item--revisar_verificacion, .timeline__item--revisar_voluntario { --tone: var(--crd-info); --tone-bg: color-mix(in srgb, var(--crd-info) 16%, var(--crd-surface)); }
 
 .timeline__icon {
   display: grid;
@@ -51,7 +51,7 @@
   height: 38px;
   place-items: center;
   border-radius: 12px;
-  background: color-mix(in srgb, var(--tone) 14%, #fff);
+  background: var(--tone-bg, var(--crd-teal-soft));
   color: var(--tone);
   font-size: 16px;
 }

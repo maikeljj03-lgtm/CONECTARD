@@ -81,7 +81,7 @@
       color: #fff;
       font-size: 11.5px;
       text-align: center;
-      &.is-warn { background: #e9a13b; }
+      &.is-warn { background: var(--crd-sun); color: var(--crd-on-sun); }
     }
   }
 }

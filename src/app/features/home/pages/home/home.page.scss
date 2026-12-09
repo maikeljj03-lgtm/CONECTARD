@@ -359,8 +359,8 @@
   .ring__track { fill: none; stroke: var(--crd-teal-soft); stroke-width: 7; }
   .ring__value { fill: none; stroke: var(--crd-teal); stroke-width: 7; stroke-linecap: round; transition: stroke-dasharray 1.4s cubic-bezier(.2, .7, .2, 1); }
 
-  .kpi__go { position: absolute; top: 18px; right: 18px; color: rgb(255 255 255 / 55%); transition: transform .2s, color .2s; }
-  .kpi--mine:hover .kpi__go { color: #fff; transform: translate(2px, -2px); }
+  .kpi__go { position: absolute; top: 18px; right: 18px; color: var(--crd-on-ink); transition: transform .2s, color .2s; }
+  .kpi--mine:hover .kpi__go { color: var(--crd-on-ink); transform: translate(2px, -2px); }
 
   .kpi--mine {
     border-color: var(--crd-ink);
@@ -368,7 +368,7 @@
     text-decoration: none;
     transition: transform .2s, box-shadow .2s;
     strong, small { color: var(--crd-on-ink); }
-    small { opacity: .75; }
+    small { opacity: 1; }
     &:hover { box-shadow: var(--crd-shadow); transform: translateY(-2px); }
   }
 
@@ -385,7 +385,7 @@
 
   .kpi__icon--sun { background: var(--crd-sun-soft); color: var(--crd-sun-text); }
   .kpi__icon--teal { background: var(--crd-teal-soft); color: var(--crd-teal-text); }
-  .kpi__icon--ink { background: rgb(255 255 255 / 12%); color: #fff; }
+  .kpi__icon--mine { background: var(--crd-teal-soft); color: var(--crd-teal-text); }
 
   // ---------- Contenido ----------
   .home-grid {
