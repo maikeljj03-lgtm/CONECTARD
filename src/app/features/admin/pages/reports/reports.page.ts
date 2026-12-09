@@ -188,7 +188,7 @@ export class AdminReportsPage implements OnInit {
   get rangeLabel(): string {
     if (!this.total) return 'Sin resultados';
     const from = this.page * PAGE_SIZE + 1;
-    return `${from}–${Math.min(this.total, from + this.rows.length - 1)} de ${this.total}`;
+    return `Mostrando ${from}–${Math.min(this.total, from + this.rows.length - 1)} de ${this.total}`;
   }
 
   get allSelected(): boolean {

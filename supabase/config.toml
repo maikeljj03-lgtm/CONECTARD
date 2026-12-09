@@ -2,6 +2,10 @@
 subject = "Confirma tu correo | ConectaRD"
 content_path = "./supabase/templates/confirmation.html"
 
+[auth.email.template.recovery]
+subject = "Cambia tu contraseña | ConectaRD"
+content_path = "./supabase/templates/recovery.html"
+
 [auth.email.template.magic_link]
 subject = "Tu código de acceso | ConectaRD"
 content_path = "./supabase/templates/magic-link-otp.html"

@@ -154,6 +154,29 @@ export class AuthPage implements OnInit, OnDestroy {
         return;
       }
       if (!params.has('code')) return;
+      // Enlace de «Restablecer contraseña»: se queda en el formulario de contraseña nueva
+      // (antes se trataba como confirmación de correo y mandaba al inicio sin dejar cambiarla).
+      if (this.mode === 'reset-password') {
+        this.notice = 'Verificando el enlace…';
+        void this.auth.initialize()
+          .then(async () => {
+            const user = await this.auth.getCurrentUser();
+            if (user) {
+              this.auth.trustDevice(user.id);
+              this.notice = 'Escribe tu contraseña nueva.';
+            } else {
+              this.notice = '';
+              this.message = 'El enlace para cambiar la contraseña venció o ya se usó. Pide uno nuevo en «¿La olvidaste?».';
+            }
+            this.refreshView();
+          })
+          .catch((error: unknown) => {
+            this.message = this.friendlyError(error);
+            this.notice = '';
+            this.refreshView();
+          });
+        return;
+      }
       this.mode = 'login';
       this.notice = 'Confirmando tu correo…';
       void this.auth.initialize()
@@ -553,6 +576,10 @@ export class AuthPage implements OnInit, OnDestroy {
     if (code === 'email_not_confirmed') return 'Confirma tu correo antes de iniciar sesión.';
     if (code === 'otp_expired' || detail.toLowerCase().includes('token has expired')) return 'El código venció. Solicita uno nuevo.';
     if (detail.toLowerCase().includes('token')) return 'El código no es válido. Revísalo e inténtalo otra vez.';
+    // El servidor de correo de Supabase (SMTP) falló: p. ej. «Error sending recovery email».
+    if (code === 'unexpected_failure' || /error sending .*email/i.test(detail)) {
+      return 'No pudimos enviar el correo en este momento: el servicio de correo no respondió. Inténtalo en unos minutos o entra con Google. Si sigue pasando, avisa a la administración.';
+    }
     if (['over_email_send_rate_limit', 'email_rate_limit_exceeded'].includes(code)) return 'Supabase limitó temporalmente el envío del correo. Espera un momento antes de solicitar otro.';
     if (code === 'email_address_not_authorized' || detail.toLowerCase().includes('email address not authorized')) {
       return 'El correo integrado de Supabase solo envía a direcciones autorizadas del equipo del proyecto.';
