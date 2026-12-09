@@ -1,8 +1,13 @@
 @if (step) {
   <div class="tour" role="dialog" aria-labelledby="tour-title" aria-describedby="tour-text">
     @if (spot) {
-      <!-- El botón resaltado: tocarlo también avanza (no abre la pantalla mientras dura el tutorial). -->
-      <button type="button" class="tour__spot" [style.top.px]="spot.top" [style.left.px]="spot.left" [style.width.px]="spot.width" [style.height.px]="spot.height" (click)="tour.next()" [attr.aria-label]="'Siguiente'"></button>
+      <!-- Sombra alrededor del elemento; el elemento queda libre para tocarlo o escribir en él. -->
+      <div class="tour__spot" [style.top.px]="spot.top" [style.left.px]="spot.left" [style.width.px]="spot.width" [style.height.px]="spot.height"></div>
+      <!-- Bloquean el resto de la pantalla mientras dura el paso. -->
+      <div class="tour__block" [style.top.px]="0" [style.left.px]="0" [style.width.px]="viewportWidth" [style.height.px]="spot.top"></div>
+      <div class="tour__block" [style.top.px]="spot.top + spot.height" [style.left.px]="0" [style.width.px]="viewportWidth" [style.height.px]="viewportHeight"></div>
+      <div class="tour__block" [style.top.px]="spot.top" [style.left.px]="0" [style.width.px]="spot.left" [style.height.px]="spot.height"></div>
+      <div class="tour__block" [style.top.px]="spot.top" [style.left.px]="spot.left + spot.width" [style.width.px]="viewportWidth" [style.height.px]="spot.height"></div>
     } @else {
       <div class="tour__shade"></div>
     }
@@ -12,9 +17,9 @@
       <h2 id="tour-title">{{ step.title }}</h2>
       <p id="tour-text">{{ step.text }}</p>
       <div class="tour__actions">
-        @if (!isLast) { <button type="button" class="tour__skip" (click)="tour.finish()">Saltar</button> }
-        @if (index > 0 && !isLast) { <button type="button" class="tour__btn tour__btn--ghost" (click)="tour.back()">Atrás</button> }
-        <button #nextButton type="button" class="tour__btn tour__btn--primary" (click)="tour.next()">{{ isLast ? '¡Listo!' : 'Siguiente' }}</button>
+        @if (!isLast) { <button type="button" class="tour__skip" (mousedown)="$event.preventDefault()" (click)="act('finish')">Saltar</button> }
+        @if (canGoBack) { <button type="button" class="tour__btn tour__btn--ghost" (mousedown)="$event.preventDefault()" (click)="act('back')">Atrás</button> }
+        <button #nextButton type="button" class="tour__btn tour__btn--primary" (mousedown)="$event.preventDefault()" (click)="act('next')">{{ isLast ? '¡Listo!' : 'Siguiente' }}</button>
       </div>
     </div>
   </div>

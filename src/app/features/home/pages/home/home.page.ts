@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { AuthService } from '../../../../core/services/auth.service';
 import { TourService } from '../../../../core/services/tour.service';
 import { ChangeDetectorRef, Component, OnDestroy, OnInit, ViewEncapsulation, inject } from '@angular/core';
@@ -87,13 +88,13 @@ export class HomePage implements OnInit, OnDestroy {
       this.unread = count;
       this.changeDetector.markForCheck();
     });
-    // Primera vez en Inicio: tutorial corto de los botones principales (no espera a que carguen los datos:
-    // los botones que muestra siempre están en pantalla).
-    this.tour.offer(this.auth.getCachedCurrentUser()?.id);
     await this.loadData();
-    // Por si la sesión aún no estaba en memoria al abrir (no se repite si ya se mostró).
-    this.tour.offer(this.auth.getCachedCurrentUser()?.id);
+    // Solo en la app: cuenta nueva (todavía sin reportes) → tutorial que enseña a crear el primero. Una sola vez.
+    if (Capacitor.isNativePlatform() && this.myReportsLoaded && !this.myReports.length) this.tour.offer(this.auth.getCachedCurrentUser()?.id);
   }
+
+  /** Se pudo saber si la persona ya tiene reportes (si falló la consulta, no se ofrece el tutorial). */
+  private myReportsLoaded = false;
 
   private viewEntered = false;
 
@@ -124,7 +125,10 @@ export class HomePage implements OnInit, OnDestroy {
       if (reports.status === 'fulfilled') this.reports = reports.value;
       else this.error = friendlyDataError(reports.reason);
       if (counts.status === 'fulfilled') this.counts = counts.value;
-      if (mine.status === 'fulfilled') this.myReports = mine.value;
+      if (mine.status === 'fulfilled') {
+        this.myReports = mine.value;
+        this.myReportsLoaded = true;
+      }
       if (progress.status === 'fulfilled') this.progress = progress.value;
       if (events.status === 'fulfilled') this.events = events.value.filter((event) => event.status === 'programado').slice(0, 3);
       if (top.status === 'fulfilled') this.top = top.value;

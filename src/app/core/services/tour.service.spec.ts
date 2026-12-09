@@ -2,33 +2,40 @@ import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
 import { TOUR_STEPS, TourService } from './tour.service';
 
-describe('Tutorial para personas nuevas', () => {
+describe('Tutorial para cuentas nuevas (crear el primer reporte)', () => {
   let tour: TourService;
+  let navigated: string[];
 
   beforeEach(() => {
     localStorage.clear();
     document.body.innerHTML = '';
-    TestBed.configureTestingModule({ providers: [{ provide: Router, useValue: { navigateByUrl: async () => true } }] });
+    navigated = [];
+    TestBed.configureTestingModule({ providers: [{ provide: Router, useValue: { navigateByUrl: async (url: string) => navigated.push(url) } }] });
     tour = TestBed.inject(TourService);
   });
 
   afterEach(() => localStorage.clear());
 
-  it('termina con un paso de despedida sin botón que resaltar', () => {
+  it('va del botón + al formulario y termina con un mensaje de felicitación', () => {
+    expect(TOUR_STEPS[0].skipTo).toBe('/reportes/nuevo');
+    expect(TOUR_STEPS.map((step) => step.id)).toEqual(['empezar', 'categoria', 'titulo', 'descripcion', 'foto', 'lugar', 'enviar', 'listo']);
     expect(TOUR_STEPS.at(-1)?.targets).toEqual([]);
-    expect(TOUR_STEPS[0].id).toBe('reportar');
   });
 
-  it('salta los pasos cuyo botón no está en pantalla y recorre hasta el final', () => {
+  it('«Siguiente» en el primer paso abre el formulario de nuevo reporte', () => {
     tour.start();
-    // En la prueba no hay botones: solo queda el paso final.
-    expect(tour.step$.value?.step.id).toBe('listo');
-    expect(tour.step$.value?.total).toBe(1);
     tour.next();
+    expect(navigated).toEqual(['/reportes/nuevo']);
+    expect(tour.step$.value?.step.id).toBe('categoria');
+  });
+
+  it('cuando la persona completa un paso, avanza solo; al final se cierra', () => {
+    tour.start();
+    for (let i = 0; i < TOUR_STEPS.length; i++) tour.completeCurrent();
     expect(tour.active).toBe(false);
   });
 
-  it('no se vuelve a ofrecer a quien ya lo terminó o lo saltó', async () => {
+  it('no se vuelve a ofrecer a quien ya lo terminó o lo saltó', () => {
     vi.useFakeTimers();
     try {
       Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, pathname: '/inicio' } });

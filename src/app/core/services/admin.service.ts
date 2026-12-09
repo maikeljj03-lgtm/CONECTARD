@@ -14,10 +14,10 @@ export class AdminService {
   private readonly auth = inject(AuthService);
 
   /** RF-35: envía el resumen semanal solo al administrador que lo pide (para probarlo). Devuelve el correo. */
-  async sendTestDigest(): Promise<string> {
+  async sendTestDigest(): Promise<{ to: string; sandbox: boolean }> {
     const client = await this.auth.supabase();
-    const { data, error } = await client.functions.invoke<{ sent: number; to: string }>('weekly-digest', { body: { test: true } });
-    if (!error && data) return data.to;
+    const { data, error } = await client.functions.invoke<{ sent: number; to: string; sandbox?: boolean }>('weekly-digest', { body: { test: true } });
+    if (!error && data) return { to: data.to, sandbox: data.sandbox === true };
     const info = await functionErrorInfo(error);
     if (info) {
       if (functionNotDeployed(info)) throw new Error('La función weekly-digest aún no está publicada en Supabase.');

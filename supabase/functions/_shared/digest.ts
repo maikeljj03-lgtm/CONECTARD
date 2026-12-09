@@ -81,6 +81,15 @@ export function renderDigest(row: DigestRow, appUrl: string, test = false): { su
   return { subject, html, text };
 }
 
+/**
+ * Resend sin dominio propio (modo de prueba) solo deja enviar al correo con el que se creó la cuenta
+ * de Resend, y lo dice en el error: «…to your own email address (dueño@correo.com)…». Devuelve ese correo.
+ */
+export function resendSandboxOwner(message: string): string | null {
+  const match = /own email address \(([^()\s]+@[^()\s]+)\)/i.exec(message);
+  return match ? match[1].trim().toLowerCase() : null;
+}
+
 /** Explica en español un error de Resend para quien prueba desde la consola. */
 export function resendErrorMessage(status: number, message: string): string {
   if (/only send testing emails to your own email/i.test(message)) {

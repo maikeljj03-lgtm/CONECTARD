@@ -2,53 +2,87 @@ import { Injectable, inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { BehaviorSubject } from 'rxjs';
 
-/** Un paso del tutorial: resalta el primer elemento visible de `targets` (o ninguno, en el paso final). */
+/**
+ * Un paso del tutorial. Se resalta el primer elemento visible de `targets` y la persona puede tocarlo
+ * o escribir en él de verdad (el recorrido enseña haciendo).
+ */
 export interface TourStep {
   id: string;
   title: string;
   text: string;
+  /** Pantalla donde ocurre el paso (si la persona se va a otra, el tutorial se cierra). */
+  path?: string;
   targets: string[];
+  /** El paso se completa solo cuando la persona hace esto (por ejemplo, elegir una categoría). */
+  done?: () => boolean;
+  /** Qué hacer al tocar «Siguiente» sin haber completado el paso (por ejemplo, ir a la pantalla). */
+  skipTo?: string;
 }
 
 const PAGE = 'ion-router-outlet > .ion-page:not(.ion-page-hidden)';
 const DONE_KEY = 'conectard.tutorial.v1';
+const NEW_REPORT = '/reportes/nuevo';
 
-/** Tutorial para personas nuevas: un recorrido corto por los botones principales. */
+/** Tutorial para cuentas nuevas: crea paso a paso el primer reporte. */
 export const TOUR_STEPS: readonly TourStep[] = [
   {
-    id: 'reportar',
-    title: 'Reporta un problema',
-    text: 'Toca este botón para reportar un bache, basura o lo que afecte a tu comunidad. Tomas una foto, marcas el lugar en el mapa y listo.',
-    targets: [`${PAGE} app-bottom-nav .bottom-nav__report`, `${PAGE} app-topbar a[href="/reportes/nuevo"]`],
+    id: 'empezar',
+    title: 'Vamos a crear tu primer reporte',
+    text: 'Toca el botón + para empezar.',
+    path: '/inicio',
+    targets: [`${PAGE} app-bottom-nav .bottom-nav__report`, `${PAGE} app-topbar a[href="${NEW_REPORT}"]`],
+    done: () => location.pathname === NEW_REPORT,
+    skipTo: NEW_REPORT,
   },
   {
-    id: 'explorar',
-    title: 'Mira lo que pasa cerca',
-    text: 'En Explorar ves en el mapa lo que reportan tus vecinos y en qué va cada caso.',
-    targets: [`${PAGE} app-bottom-nav a[href="/explorar"]`, `${PAGE} app-topbar a[href="/explorar"]`],
+    id: 'categoria',
+    title: '¿Qué tipo de problema es?',
+    text: 'Elige una categoría: basura, baches, alumbrado, agua…',
+    path: NEW_REPORT,
+    targets: [`${PAGE} .category-grid`],
+    done: () => !!document.querySelector(`${PAGE} .category-pick.is-selected`),
   },
   {
-    id: 'jornadas',
-    title: 'Súmate a una jornada',
-    text: 'En Jornadas encuentras actividades para mejorar tu barrio junto a otros voluntarios.',
-    targets: [`${PAGE} app-bottom-nav a[href="/jornadas"]`, `${PAGE} app-topbar a[href="/jornadas"]`],
+    id: 'titulo',
+    title: 'Ponle un título',
+    text: 'Escribe en pocas palabras qué pasa. Por ejemplo: «Bache grande en la calle Duarte». Luego toca Siguiente.',
+    path: NEW_REPORT,
+    targets: [`${PAGE} #r-title`],
   },
   {
-    id: 'avisos',
-    title: 'Te avisamos',
-    text: 'Aquí verás cuando tu reporte cambie de estado o alguien lo comente.',
-    targets: [`${PAGE} app-notification-bell button`],
+    id: 'descripcion',
+    title: 'Cuenta un poco más',
+    text: 'Describe el problema: desde cuándo está, a quién afecta, si es peligroso.',
+    path: NEW_REPORT,
+    targets: [`${PAGE} #r-description`],
   },
   {
-    id: 'asistente',
-    title: '¿Tienes dudas?',
-    text: 'Pregúntale al asistente de ConectaRD cuando quieras. Te ayuda a reportar y a seguir tus casos.',
-    targets: ['app-assistant-chat .chat-fab'],
+    id: 'foto',
+    title: 'Agrega una foto',
+    text: 'Una foto ayuda a que lo resuelvan más rápido. Tómala con la cámara o elígela de la galería. Si no tienes, toca Siguiente.',
+    path: NEW_REPORT,
+    targets: [`${PAGE} app-media-picker`],
+  },
+  {
+    id: 'lugar',
+    title: '¿Dónde está?',
+    text: 'Toca el mapa en el lugar exacto del problema, o usa «Usar mi ubicación».',
+    path: NEW_REPORT,
+    targets: [`${PAGE} .picker__map`],
+    done: () => !!document.querySelector(`${PAGE} .picker__map .leaflet-marker-icon`),
+  },
+  {
+    id: 'enviar',
+    title: '¡Ya casi!',
+    text: 'Revisa que todo esté bien y toca «Enviar reporte».',
+    path: NEW_REPORT,
+    targets: [`${PAGE} form button[type=submit]`],
+    done: () => !!document.querySelector(`${PAGE} .result__icon--ok`),
   },
   {
     id: 'listo',
     title: '¡Perfecto!',
-    text: 'Ya sabes lo básico. Empieza reportando lo que veas en tu comunidad.',
+    text: 'Así se crea un reporte. Cuando cambie de estado te avisaremos en la campanita, y lo puedes seguir en «Mis reportes».',
     targets: [],
   },
 ];
@@ -56,8 +90,8 @@ export const TOUR_STEPS: readonly TourStep[] = [
 @Injectable({ providedIn: 'root' })
 export class TourService {
   private readonly router = inject(Router);
-  private steps: TourStep[] = [];
   private userId: string | null = null;
+  private pending = false;
 
   /** Paso actual (null = tutorial cerrado). */
   readonly step$ = new BehaviorSubject<{ step: TourStep; index: number; total: number } | null>(null);
@@ -66,9 +100,7 @@ export class TourService {
     return this.step$.value !== null;
   }
 
-  /** Muestra el tutorial la primera vez que esta persona llega a Inicio. */
-  private pending = false;
-
+  /** Se ofrece una sola vez por persona (cuentas nuevas: quien todavía no tiene reportes). */
   offer(userId: string | null | undefined): void {
     if (!userId || this.active || this.pending || this.isDone(userId)) return;
     this.userId = userId;
@@ -88,21 +120,34 @@ export class TourService {
   }
 
   start(): void {
-    // Solo los pasos cuyo botón se ve en esta pantalla (p. ej. en la computadora no hay barra inferior).
-    this.steps = TOUR_STEPS.filter((step) => !step.targets.length || !!findTarget(step));
     this.show(0);
   }
 
+  /** «Siguiente»: si el paso lleva a otra pantalla, se va a ella. */
   next(): void {
     const current = this.step$.value;
     if (!current) return;
-    if (current.index + 1 >= this.steps.length) this.finish();
-    else this.show(current.index + 1);
+    const { step, index } = current;
+    if (step.skipTo && location.pathname !== step.skipTo) void this.router.navigateByUrl(step.skipTo);
+    if (index + 1 >= TOUR_STEPS.length) this.finish();
+    else this.show(index + 1);
   }
 
   back(): void {
     const current = this.step$.value;
-    if (current && current.index > 0) this.show(current.index - 1);
+    if (!current || current.index === 0) return;
+    // No se vuelve a un paso de otra pantalla (por ejemplo, del formulario a Inicio).
+    const previous = TOUR_STEPS[current.index - 1];
+    if (previous.path && previous.path !== location.pathname) return;
+    this.show(current.index - 1);
+  }
+
+  /** La persona ya hizo lo que pedía el paso: se pasa al siguiente sin tocar nada más. */
+  completeCurrent(): void {
+    const current = this.step$.value;
+    if (!current) return;
+    if (current.index + 1 >= TOUR_STEPS.length) this.finish();
+    else this.show(current.index + 1);
   }
 
   /** Cerrar o terminar: no se vuelve a mostrar solo. */
@@ -111,10 +156,16 @@ export class TourService {
     this.step$.next(null);
   }
 
+  /** ¿Se puede volver al paso anterior? (solo dentro de la misma pantalla) */
+  canGoBack(index: number): boolean {
+    const previous = TOUR_STEPS[index - 1];
+    return index > 0 && !!previous && (!previous.path || previous.path === location.pathname) && !previous.done;
+  }
+
   private show(index: number): void {
-    const step = this.steps[index];
+    const step = TOUR_STEPS[index];
     if (!step) return this.finish();
-    this.step$.next({ step, index, total: this.steps.length });
+    this.step$.next({ step, index, total: TOUR_STEPS.length });
   }
 
   private isDone(userId: string): boolean {

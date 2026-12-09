@@ -61,10 +61,10 @@ describe('Regreso de Google en un dispositivo nuevo', () => {
   });
   const fresh = { id: 'u2', email: 'luis@gmail.com', email_confirmed_at: '2026-12-01T00:00:00Z' };
 
-  it('al volver de Google entra directo, sin enviar código por correo', async () => {
-    expect(await run('/landing?code=abc123', fresh)).toBe('/inicio');
-    expect(otpSent).toEqual([]);
-    expect(trusted.has('u2')).toBe(true);
+  it('en la página web, al volver de Google en un dispositivo nuevo pide el código del correo', async () => {
+    expect(await run('/landing?code=abc123', fresh)).toBe('/auth/verify-login');
+    expect(otpSent).toEqual(['luis@gmail.com']);
+    expect(trusted.has('u2')).toBe(false);
   });
 
   it('entrar sin venir de Google en un dispositivo nuevo sí pide el código', async () => {

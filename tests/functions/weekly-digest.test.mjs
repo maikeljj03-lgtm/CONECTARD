@@ -107,9 +107,14 @@ reset(); net.rows = [row({ user_id: 'otra' })];
 r = await call({ headers: { Authorization: 'Bearer jwt-admin' } });
 check('Consola: si no tiene el resumen activado lo explica (409)', r.status === 409 && /Activa/.test(r.data.error) && sends().length === 0);
 
-reset(); net.resend = [{ status: 403, data: { message: 'You can only send testing emails to your own email address (x@y.com).' } }];
+reset(); net.resend = [{ status: 403, data: { message: 'You can only send testing emails to your own email address (Dueno@Correo.com). To send emails to other recipients, please verify a domain.' } }];
 r = await call({ headers: { Authorization: 'Bearer jwt-admin' } });
-check('Consola: explica el modo de prueba de Resend', r.status === 502 && /modo de prueba/.test(r.data.error), JSON.stringify(r.data));
+s = sends();
+check('Consola: con Resend en modo de prueba, la reenvía al correo dueño de Resend', r.status === 200 && r.data.sandbox === true && r.data.to === 'dueno@correo.com' && s.length === 2 && s[1].to[0] === 'dueno@correo.com', JSON.stringify(r.data));
+
+reset(); net.resend = [{ status: 403, data: { message: 'You can only send testing emails to your own email address (x@y.com).' } }, { status: 500, data: { message: 'falló' } }];
+r = await call({ headers: { Authorization: 'Bearer jwt-admin' } });
+check('Consola: si tampoco se puede reenviar, explica el modo de prueba', r.status === 502 && /modo de prueba/.test(r.data.error), JSON.stringify(r.data));
 
 reset(); net.resend = [{ status: 401, data: { message: 'API key is invalid' } }];
 r = await call({ headers: { Authorization: 'Bearer jwt-admin' } });
@@ -128,6 +133,7 @@ check('GET → 405', r.status === 405);
 const lib = await import('./.dist/digestlib.mjs');
 check('cleanAppUrl rechaza direcciones raras', lib.cleanAppUrl('javascript:alert(1)') === '' && lib.cleanAppUrl('ftp://x') === '' && lib.cleanAppUrl('https://a.do///') === 'https://a.do');
 check('Singular y plural correctos', lib.renderDigest(row({ new_reports: 1, resolved_reports: 2 }), '').text.includes('1 reporte nuevo') && lib.renderDigest(row({ resolved_reports: 2 }), '').subject.includes('2 problemas resueltos'));
+check('Saca el correo dueño del error de Resend', lib.resendSandboxOwner('You can only send testing emails to your own email address (ana@gmail.com). To send…') === 'ana@gmail.com' && lib.resendSandboxOwner('otro error') === null);
 check('Sin provincia dice "todo el país"', lib.renderDigest(row({ province: null }), '').text.includes('en todo el país'));
 
 const fails = results.filter((x) => !x.pass);

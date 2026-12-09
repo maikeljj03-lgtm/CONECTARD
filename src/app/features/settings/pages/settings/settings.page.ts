@@ -1,3 +1,4 @@
+import { Capacitor } from '@capacitor/core';
 import { AuthService } from '../../../../core/services/auth.service';
 import { TourService } from '../../../../core/services/tour.service';
 import { ChangeDetectorRef, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
@@ -44,6 +45,8 @@ export class SettingsPage implements OnInit, OnDestroy {
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly auth = inject(AuthService);
   private readonly tour = inject(TourService);
+  /** El tutorial es solo de la app instalada. */
+  readonly native = Capacitor.isNativePlatform();
   private readonly subscriptions = new Subscription();
   @ViewChild('alertMap') private alertMapElement?: ElementRef<HTMLDivElement>;
   private map?: L.Map;

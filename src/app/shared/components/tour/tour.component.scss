@@ -2,6 +2,13 @@
   position: fixed;
   inset: 0;
   z-index: 6000;
+  // La capa deja pasar los toques; solo los bloqueadores, la sombra completa y la tarjeta los reciben.
+  pointer-events: none;
+}
+
+.tour__block {
+  position: fixed;
+  pointer-events: auto;
 }
 
 // Hueco iluminado sobre el botón del paso; la sombra enorme oscurece todo lo demás.
@@ -11,8 +18,8 @@
   border: 3px solid #fff;
   border-radius: 20px;
   background: transparent;
-  box-shadow: 0 0 0 9999px rgb(8 20 22 / 66%);
-  cursor: pointer;
+  box-shadow: 0 0 0 9999px rgb(8 20 22 / 62%);
+  pointer-events: none;
   transition: top .25s ease, left .25s ease, width .25s ease, height .25s ease;
 
   &::after {
@@ -28,6 +35,7 @@
 .tour__shade {
   position: fixed;
   inset: 0;
+  pointer-events: auto;
   background: rgb(8 20 22 / 66%);
 }
 
@@ -41,6 +49,7 @@
   border-radius: 22px;
   background: var(--crd-surface);
   box-shadow: var(--crd-shadow-lg);
+  pointer-events: auto;
   animation: tour-in .25s ease both;
 
   h2 { margin: 2px 0 6px; color: var(--crd-ink); font-family: var(--crd-font-display); font-size: 20px; }

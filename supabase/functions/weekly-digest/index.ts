@@ -17,7 +17,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { CORS_HEADERS, jsonResponse } from '../_shared/conectard-ai.ts';
-import { RESEND_TEST_FROM, cleanAppUrl, hasNews, renderDigest, resendErrorMessage, type DigestRow } from '../_shared/digest.ts';
+import { RESEND_TEST_FROM, cleanAppUrl, hasNews, renderDigest, resendErrorMessage, resendSandboxOwner, type DigestRow } from '../_shared/digest.ts';
 
 const serviceClient = () =>
   createClient(Deno.env.get('SUPABASE_URL') ?? '', Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', {
@@ -121,8 +121,15 @@ Deno.serve(async (request: Request): Promise<Response> => {
     return jsonResponse({ error: 'Activa “Resumen semanal por correo” en tu perfil (Privacidad y avisos) y confirma tu correo para recibirlo.' }, 409);
   }
   const appUrl = cleanAppUrl(Deno.env.get('APP_URL')) || cleanAppUrl(request.headers.get('Origin'));
-  const result = await sendEmail(apiKey, from, row.email, renderDigest(row, appUrl, true));
+  const mail = renderDigest(row, appUrl, true);
+  const result = await sendEmail(apiKey, from, row.email, mail);
   if (!result.ok) {
+    // Resend en modo de prueba: la prueba se manda al correo dueño de la cuenta de Resend (el único permitido).
+    const owner = resendSandboxOwner(result.message);
+    if (owner && owner !== row.email.toLowerCase()) {
+      const retry = await sendEmail(apiKey, from, owner, mail);
+      if (retry.ok) return jsonResponse({ sent: 1, to: owner, sandbox: true });
+    }
     console.error('Resend respondió con error', result.status, result.message.slice(0, 300));
     return jsonResponse({ error: resendErrorMessage(result.status, result.message) }, 502);
   }

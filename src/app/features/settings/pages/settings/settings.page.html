@@ -48,13 +48,15 @@
           @default { <p class="hint">{{ 'settings.installManual' | t }}</p> }
         }
       </div>
+      @if (native) {
       <div class="setting-row">
         <div>
           <strong>Tutorial</strong>
-          <p class="muted small">Repasa en un minuto los botones principales de ConectaRD.</p>
+          <p class="muted small">Aprende en un minuto a crear tu primer reporte.</p>
         </div>
         <button type="button" class="btn btn--ghost btn--sm" (click)="replayTour()"><app-icon name="sparkles"></app-icon> Ver el tutorial</button>
       </div>
+      }
       <div class="setting-row">
         <div>
           <strong id="s-data">{{ 'settings.dataSaver' | t }}</strong>

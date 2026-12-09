@@ -73,10 +73,14 @@ export class AuthService {
       // code ABORT_ERR: Supabase no reintenta (sin esto espera 1 + 2 + 4 s antes de rendirse).
       throw Object.assign(new TypeError('Failed to fetch'), { code: 'ABORT_ERR' });
     }
+    // Las funciones del servidor (asistente con IA, sugerencia por foto, avisos, resumen) pueden tardar
+    // bastante más que una consulta normal: con 10 s el asistente se cortaba antes de responder.
+    const isFunction = /\/functions\/v1\//i.test(requestUrl);
+    const timeoutMs = isStorageUpload ? 180_000 : isFunction ? 60_000 : 10_000;
     const timeoutId = setTimeout(() => controller.abort(new DOMException(
       isStorageUpload ? 'La subida del archivo tardó demasiado.' : 'La solicitud tardó demasiado.',
       'TimeoutError',
-    )), isStorageUpload ? 180_000 : 10_000);
+    )), timeoutMs);
 
     if (sourceSignal?.aborted) {
       relayAbort();
@@ -260,6 +264,9 @@ export class AuthService {
   // en dos pasos real (RF-53, para administradores e instituciones) debe usar Supabase MFA.
 
   isDeviceTrusted(userId: string): boolean {
+    // Decisión del equipo: en la app instalada no se pide código por correo al entrar (ni con Google ni
+    // con contraseña). En la página web sí se pide en cada dispositivo nuevo.
+    if (Capacitor.isNativePlatform()) return true;
     const expiresAt = this.readTrustedDevices()[userId];
     return typeof expiresAt === 'number' && expiresAt > Date.now();
   }

@@ -63,8 +63,10 @@ export class AdminDashboardPage implements OnInit {
     this.digestResult = null;
     this.changeDetector.markForCheck();
     try {
-      const to = await this.admin.sendTestDigest();
-      this.digestResult = { ok: true, text: `Listo: te enviamos el resumen de prueba a ${to}. Revisa también la carpeta de spam.` };
+      const { to, sandbox } = await this.admin.sendTestDigest();
+      this.digestResult = sandbox
+        ? { ok: true, text: `Listo: lo enviamos a ${to}, el correo de la cuenta de Resend (Resend está en modo de prueba y solo envía a ese correo). Revisa también la carpeta de spam.` }
+        : { ok: true, text: `Listo: te enviamos el resumen de prueba a ${to}. Revisa también la carpeta de spam.` };
     } catch (error) {
       this.digestResult = { ok: false, text: error instanceof Error ? error.message : 'No se pudo enviar el resumen de prueba.' };
     } finally {
