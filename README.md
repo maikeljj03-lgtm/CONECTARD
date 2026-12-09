@@ -2,6 +2,11 @@
 
 Aplicación web desarrollada con Ionic y Angular para conectar a las personas con iniciativas y necesidades de sus comunidades en República Dominicana.
 
+## Manuales
+
+- [Manual de usuario](docs/manual-usuario.md): cuentas, reportes, jornadas, voluntariado y funciones de la aplicación.
+- [Manual técnico](docs/manual-tecnico.md): instalación, arquitectura, Supabase, funciones, Capacitor y mantenimiento.
+
 ## Requisitos
 
 - Node.js y npm instalados.
