@@ -2008,4 +2008,5 @@ export const PHRASES: readonly Phrase[] = [
   ['Aceptado ✓', 'Approved ✓', 'Apwouve ✓'],
   ['Ya está publicado y visible para la comunidad.', 'It is already published and visible to the community.', 'Li deja pibliye epi kominote a ka wè l.'],
   ['Lo publica: pasa a «En proceso» y lo ve la comunidad.', 'Publishes it: it moves to “In progress” and the community can see it.', 'Li pibliye l: li pase nan «An pwogrè» epi kominote a ka wè l.'],
+  ['El asistente tardó demasiado en responder. Inténtalo otra vez en un momento.', 'The assistant took too long to reply. Try again in a moment.', 'Asistan an pran twòp tan pou reponn. Eseye ankò nan yon moman.'],
 ];

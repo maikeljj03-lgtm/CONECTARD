@@ -25,7 +25,8 @@ export interface ChatTurn {
 
 /** Error con un mensaje listo para mostrar. unavailable = la función no está activada en este proyecto. */
 export class AiError extends Error {
-  constructor(message: string, readonly unavailable = false) {
+  /** retryable: fallo pasajero (Google ocupado o error momentáneo del servidor); vale la pena reintentar. */
+  constructor(message: string, readonly unavailable = false, readonly retryable = false) {
     super(message);
   }
 }
@@ -67,7 +68,15 @@ export class AiService {
       body['image'] = copy.data;
       body['mediaType'] = copy.mediaType;
     }
-    const result = await this.invoke<{ reply: string; remaining?: number }>('assistant-chat', body);
+    let result: { reply: string; remaining?: number };
+    try {
+      result = await this.invoke<{ reply: string; remaining?: number }>('assistant-chat', body);
+    } catch (error) {
+      // Google ocupado o un error momentáneo del servidor: se reintenta una vez sin que la persona haga nada.
+      if (!(error instanceof AiError) || !error.retryable) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      result = await this.invoke<{ reply: string; remaining?: number }>('assistant-chat', body);
+    }
     return { reply: result.reply, remaining: typeof result.remaining === 'number' ? result.remaining : null };
   }
 
@@ -86,7 +95,13 @@ export class AiService {
       if (status === 503 && /activad/i.test(message)) {
         throw new AiError('Esta ayuda todavía no está activada.', true);
       }
-      throw new AiError(message || 'No se pudo completar ahora. Inténtalo de nuevo.');
+      const transient = (status === 503 && /ocupado/i.test(message)) || [500, 502, 504, 546].includes(status);
+      throw new AiError(message || 'No se pudo completar ahora. Inténtalo de nuevo.', false, transient);
+    }
+    // La app dejó de esperar: el servidor tardó demasiado (no es un problema de la conexión).
+    const detail = `${(error as { context?: { message?: string; name?: string } })?.context?.name ?? ''} ${(error as { context?: { message?: string } })?.context?.message ?? ''} ${(error as Error)?.message ?? ''}`;
+    if (/timeout|tard/i.test(detail)) {
+      throw new AiError('El asistente tardó demasiado en responder. Inténtalo otra vez en un momento.');
     }
     // Sin conexión o la función no respondió: se puede volver a intentar más tarde.
     throw new AiError('No pudimos conectar con el servidor. Revisa tu conexión.');

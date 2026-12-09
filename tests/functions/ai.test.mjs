@@ -60,6 +60,10 @@ check('Foto: categoría que no existe → sin sugerencia', r.data.suggestion ===
 reset(); net.gemini.push({ status: 503, data: { error: { status: 'UNAVAILABLE', message: 'overloaded' } } }, { data: out(good) });
 r = await call({ image: img, mediaType: 'image/jpeg' });
 check('Foto: modelo saturado → usa el de respaldo gemini-2.5-flash', r.status === 200 && gCalls().length === 2 && gBody(1).model === 'gemini-2.5-flash', JSON.stringify(r.data));
+check('El principal (Gemini 3) lleva thinking_level; el respaldo 2.5 no (lo rechazaría)', gBody(0).generation_config.thinking_level === 'low' && !('thinking_level' in gBody(1).generation_config) && gBody(1).generation_config.max_output_tokens > 0, JSON.stringify([gBody(0).generation_config, gBody(1).generation_config]));
+reset(); net.gemini.push({ status: 400, data: { error: { status: 'INVALID_ARGUMENT', message: 'Invalid value at generation_config' } } }, { data: out(good) });
+r = await call({ image: img, mediaType: 'image/jpeg' });
+check('Error raro del principal (400 que no es la clave) → prueba el respaldo', r.status === 200 && gCalls().length === 2, JSON.stringify(r.data));
 reset(); net.gemini.push({ status: 429, data: { error: { status: 'RESOURCE_EXHAUSTED', message: 'quota' } } }, { status: 429, data: { error: { status: 'RESOURCE_EXHAUSTED', message: 'quota' } } });
 r = await call({ image: img, mediaType: 'image/jpeg' });
 check('Foto: sin cuota en los dos → 503 con mensaje claro', r.status === 503 && /límite de uso/.test(r.data.error) && !/activad/.test(r.data.error), JSON.stringify(r.data));

@@ -33,7 +33,11 @@ export function buildGeminiBody(model: string, request: GeminiRequest): Record<s
     system_instruction: request.system,
     input: request.input,
     store: false,
-    generation_config: { max_output_tokens: request.maxOutputTokens, thinking_level: 'low' },
+    // thinking_level solo existe en los modelos Gemini 3; a los anteriores (el de respaldo, 2.5) no se le manda,
+    // porque lo rechazan y el respaldo fallaría justo cuando el principal está saturado.
+    generation_config: /^gemini-3/i.test(model)
+      ? { max_output_tokens: request.maxOutputTokens, thinking_level: 'low' }
+      : { max_output_tokens: request.maxOutputTokens },
   };
   if (request.schema) body['response_format'] = { type: 'text', mime_type: 'application/json', schema: request.schema };
   return body;
@@ -77,14 +81,20 @@ export async function callGemini(
   const primary = options.model?.trim() || DEFAULT_GEMINI_MODEL;
   const models = primary === FALLBACK_GEMINI_MODEL ? [primary] : [primary, FALLBACK_GEMINI_MODEL];
   let reason: GeminiFailure = 'otro';
-  for (const model of models) {
+  // Tiempo total para todos los intentos: el respaldo tiene que caber antes de que la app deje de esperar.
+  const deadline = Date.now() + (options.timeoutMs ?? 45_000);
+  for (const [index, model] of models.entries()) {
+    const left = deadline - Date.now();
+    if (left < 3_000) break;
+    // El principal no se queda con todo el tiempo: deja al menos la mitad para el respaldo.
+    const attemptMs = index < models.length - 1 ? Math.floor(left * 0.55) : left;
     let response: Response;
     try {
       response = await fetcher(GEMINI_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
         body: JSON.stringify(buildGeminiBody(model, request)),
-        signal: AbortSignal.timeout(options.timeoutMs ?? 45_000),
+        signal: AbortSignal.timeout(attemptMs),
       });
     } catch (error) {
       console.error('Sin conexión con Gemini', model, error instanceof Error ? error.message : 'error desconocido');
@@ -97,8 +107,9 @@ export async function callGemini(
     const message = (payload as { error?: { message?: string } } | null)?.error?.message ?? '';
     console.error('Gemini respondió con error', model, response.status, message.slice(0, 300));
     // Con la clave mala no vale la pena probar otro modelo; con un modelo inexistente sí.
+    // Con la clave mala no vale la pena probar otro modelo. Cualquier otro fallo (saturado, sin cuota,
+    // modelo inexistente o una petición que ese modelo no acepta) sí se intenta con el de respaldo.
     if (reason === 'clave' && response.status !== 404 && !/not found|not supported/i.test(message)) break;
-    if (reason === 'otro') break;
   }
   return { ok: false, reason };
 }

@@ -80,7 +80,8 @@ ${buildUserContext(profile, reports, progress, new Date())}`,
         { type: 'text' as const, text: turn.content },
       ],
     })),
-  }, { model: Deno.env.get('GEMINI_MODEL'), timeoutMs: 60_000 });
+    // 50 s en total para el principal y el respaldo: la app espera hasta 60 s.
+  }, { model: Deno.env.get('GEMINI_MODEL'), timeoutMs: 50_000 });
 
   if (!result.ok) return jsonResponse({ error: geminiErrorMessage(result.reason, 'El asistente') }, 503);
   return jsonResponse({ reply: result.text || 'No tengo una respuesta para eso. ¿Puedes contarme un poco más?', remaining });
