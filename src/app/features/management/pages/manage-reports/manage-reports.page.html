@@ -61,6 +61,14 @@
                 </span>
                 <app-icon class="manage-item__chevron" name="chevron-down"></app-icon>
               </button>
+              @if (isAdmin && isPending(report)) {
+                <div class="manage-item__approve">
+                  <button type="button" class="btn btn--primary btn--sm" (click)="quickApprove(report)" [disabled]="approvingId !== null">
+                    @if (approvingId === report.id) { <span class="spinner spinner--sm"></span> Publicando… } @else { <app-icon name="check"></app-icon> Aceptar y publicar }
+                  </button>
+                  <span class="muted small">o ábrelo para rechazarlo</span>
+                </div>
+              }
 
               @if (openId === report.id) {
                 <div class="manage-item__panel">

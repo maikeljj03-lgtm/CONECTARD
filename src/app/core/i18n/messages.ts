@@ -341,7 +341,7 @@ export const MESSAGES = {
   'rf56.manage.all': ['Todos los reportes', 'All reports', 'Tout rapò yo'],
   'rf56.manage.org': ['Reportes en los que participas', 'Reports your organization participates in', 'Rapò òganizasyon w ap patisipe ladan yo'],
   'rf56.manage.assigned': ['Reportes asignados a tu institución', 'Reports assigned to your institution', 'Rapò ki asiyen ak enstitisyon w lan'],
-  'rf56.manage.pending': ['Pendientes', 'Pending', 'An atant'],
+  'rf56.manage.pending': ['Abiertos', 'Open', 'Louvri'],
   'rf56.manage.search': ['Buscar por título, sector o referencia', 'Search by title, neighborhood, or reference', 'Chèche pa tit, katye oswa referans'],
   'rf56.events.title': ['Jornadas comunitarias', 'Community events', 'Aktivite kominotè'],
   'rf56.events.subtitle': ['Encuentra jornadas para mejorar tu comunidad.', 'Find events to improve your community.', 'Jwenn aktivite pou amelyore kominote w la.'],

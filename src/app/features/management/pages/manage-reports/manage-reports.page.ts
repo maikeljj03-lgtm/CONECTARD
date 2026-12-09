@@ -45,6 +45,8 @@ export class ManageReportsPage implements OnInit {
   loading = true;
   error = '';
   feedback = '';
+  /** Reporte que la administración está aprobando con el botón directo. */
+  approvingId: string | null = null;
   filter: Filter = 'activos';
   search = '';
 
@@ -178,6 +180,31 @@ export class ManageReportsPage implements OnInit {
   choose(status: ReportStatus): void {
     this.target = this.target === status ? null : status;
     this.actionError = '';
+  }
+
+  /** ¿Este reporte espera la aprobación de la administración? */
+  isPending(report: PublicReport): boolean {
+    return report.status === 'en_revision' || report.status === 'reportado';
+  }
+
+  /** Botón directo de la administración: acepta el reporte y lo publica (pasa a «En proceso»). */
+  async quickApprove(report: PublicReport): Promise<void> {
+    if (this.approvingId || this.saving) return;
+    this.approvingId = report.id;
+    this.feedback = '';
+    this.error = '';
+    this.changeDetector.markForCheck();
+    try {
+      await this.reportsService.setStatus(report.id, 'en_proceso', 'Aprobado por administración');
+      this.feedback = `Reporte aprobado: «${report.title}». Ya es visible para la comunidad.`;
+      this.close();
+      await this.load();
+    } catch (error) {
+      this.error = friendlyDataError(error);
+    } finally {
+      this.approvingId = null;
+      this.changeDetector.markForCheck();
+    }
   }
 
   /** Aplica el cambio de estado; si es "Resuelto", sube antes las fotos de evidencia. */

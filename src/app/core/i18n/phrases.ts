@@ -2004,4 +2004,5 @@ export const PHRASES: readonly Phrase[] = [
   ['El enlace para cambiar la contraseña venció o ya se usó. Pide uno nuevo en «¿La olvidaste?».', 'The password change link expired or was already used. Request a new one in “Forgot it?”.', 'Lyen pou chanje modpas la ekspire oswa yo te deja itilize l. Mande yon lòt nan «Ou bliye l?».'],
   ['Esta cuenta es de tipo «{0}». Para entrar con Google, elige «{1}».', 'This account is of type “{0}”. To sign in with Google, choose “{1}”.', 'Kont sa a se kalite «{0}». Pou antre ak Google, chwazi «{1}».'],
   ['Si ya tienes una cuenta, elige el tipo que ya tiene; si eliges otro, no podrás entrar.', 'If you already have an account, choose the type it already has; if you choose another, you will not be able to sign in.', 'Si ou gen yon kont deja, chwazi kalite li genyen an; si ou chwazi yon lòt, ou p ap ka antre.'],
+  ['o ábrelo para rechazarlo', 'or open it to reject it', 'oswa louvri l pou rejte l'],
 ];
