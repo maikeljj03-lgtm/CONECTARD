@@ -3,7 +3,7 @@
 # Uso (en la terminal de VS Code, dentro de la carpeta del proyecto):
 #   powershell -ExecutionPolicy Bypass -File scripts\backup-supabase.ps1
 #
-# Qué guarda, en backups\AAAA-MM-DD_HHMM\:
+# Qué guarda, en Escritorio\CONECTARD\backups\AAAA-MM-DD_HHMM\:
 #   1-estructura.sql   Tablas, vistas, funciones, triggers y políticas (esquema public).
 #   2-datos.sql        Los datos: perfiles, reportes, comentarios, jornadas… (public) y las cuentas (auth).
 #   3-completo.dump    Copia completa (public, auth y storage) en formato de pg_restore.
@@ -53,7 +53,7 @@ if ($uri -match '\[YOUR-PASSWORD\]') {
 
 # 3) Carpeta de esta copia
 $root = Split-Path -Parent $PSScriptRoot
-$dir = Join-Path $root ("backups\" + (Get-Date -Format 'yyyy-MM-dd_HHmm'))
+$dir = Join-Path ([Environment]::GetFolderPath('Desktop')) ('CONECTARD\backups\' + (Get-Date -Format 'yyyy-MM-dd_HHmm'))
 New-Item -ItemType Directory -Force -Path $dir | Out-Null
 
 function Invoke-Dump([string]$label, [string[]]$dumpArgs) {
