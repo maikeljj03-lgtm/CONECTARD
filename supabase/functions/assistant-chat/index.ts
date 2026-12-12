@@ -69,7 +69,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     system: `${ASSISTANT_KNOWLEDGE}
 
 ${buildUserContext(profile, reports, progress, new Date())}`,
-    maxOutputTokens: 1200,
+    maxOutputTokens: 700, // respuestas cortas: llegan antes
     input: chat.messages.map((turn, index) => ({
       type: turn.role === 'assistant' ? 'model_output' as const : 'user_input' as const,
       content: [
