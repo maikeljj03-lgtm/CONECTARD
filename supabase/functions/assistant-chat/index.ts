@@ -69,7 +69,7 @@ Deno.serve(async (request: Request): Promise<Response> => {
     system: `${ASSISTANT_KNOWLEDGE}
 
 ${buildUserContext(profile, reports, progress, new Date())}`,
-    maxOutputTokens: 700, // respuestas cortas: llegan antes
+    maxOutputTokens: 400, // suficiente para una respuesta breve y accionable
     input: chat.messages.map((turn, index) => ({
       type: turn.role === 'assistant' ? 'model_output' as const : 'user_input' as const,
       content: [
@@ -80,8 +80,8 @@ ${buildUserContext(profile, reports, progress, new Date())}`,
         { type: 'text' as const, text: turn.content },
       ],
     })),
-    // 50 s en total para el principal y el respaldo: la app espera hasta 60 s.
-  }, { model: Deno.env.get('GEMINI_MODEL'), timeoutMs: 50_000 });
+    // Límite total para principal y respaldo; la función devuelve un error recuperable rápido.
+  }, { model: Deno.env.get('GEMINI_MODEL'), timeoutMs: 15_000 });
 
   if (!result.ok) return jsonResponse({ error: geminiErrorMessage(result.reason, 'El asistente') }, 503);
   return jsonResponse({ reply: result.text || 'No tengo una respuesta para eso. ¿Puedes contarme un poco más?', remaining });

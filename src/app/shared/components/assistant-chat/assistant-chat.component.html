@@ -30,6 +30,9 @@
           }
           <div class="chat__bubble" [class.chat__bubble--user]="turn.role === 'user'" [class.chat__bubble--assistant]="turn.role === 'assistant'">@for (part of parts(turn); track $index) {@if (part.route) {<a [routerLink]="part.route" (click)="close()">{{ part.text }}</a>} @else {<span>{{ part.text }}</span>}}</div>
         }
+        @if (needsPhotoAgain) {
+          <div class="chat__error" role="status"><app-icon name="image"></app-icon><span>{{ 'chat.photoRetry' | t }}</span></div>
+        }
         @if (sending) {
           <div class="chat__bubble chat__bubble--assistant chat__typing" [attr.aria-label]="'chat.typing' | t"><i></i><i></i><i></i></div>
         }
@@ -37,7 +40,7 @@
           <div class="chat__error" role="alert">
             <app-icon name="alert-circle"></app-icon>
             <span>{{ error }}</span>
-            @if (!unavailable && messages.at(-1)?.role === 'user') { <button type="button" (click)="retry()">{{ 'chat.retry' | t }}</button> }
+            @if (canRetry) { <button type="button" (click)="retry()">{{ 'chat.retry' | t }}</button> }
           </div>
         }
       </div>

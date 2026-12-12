@@ -274,6 +274,7 @@ export const MESSAGES = {
   'chat.photoReady': ['Foto lista para enviar', 'Photo ready to send', 'Foto a pare pou voye'],
   'chat.photoRemove': ['Quitar la foto', 'Remove photo', 'Retire foto a'],
   'chat.photoSent': ['Foto enviada', 'Photo sent', 'Foto voye'],
+  'chat.photoRetry': ['La foto no se conserva al cerrar el chat. Adjunta la imagen otra vez para reintentar esta pregunta.', 'Photos are not kept after closing the chat. Attach the image again to retry this question.', 'Foto yo pa konsève lè w fèmen chat la. Mete imaj la ankò pou eseye kesyon sa a.'],
   'chat.photoQuestion': ['¿Qué ves en esta foto? ¿Debería reportarlo?', 'What do you see in this photo? Should I report it?', 'Kisa ou wè nan foto sa a? Èske m ta dwe rapòte l?'],
   'chat.photoType': ['Ese archivo no es una imagen.', 'That file is not an image.', 'Fichye sa a pa yon imaj.'],
   'chat.photoBig': ['La foto es demasiado grande (máximo 25 MB).', 'The photo is too large (max 25 MB).', 'Foto a twò gwo (maksimòm 25 MB).'],

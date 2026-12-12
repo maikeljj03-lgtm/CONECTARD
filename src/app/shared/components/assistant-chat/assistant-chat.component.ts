@@ -84,6 +84,8 @@ export class AssistantChatComponent implements OnInit, OnDestroy {
   unavailable = false;
   remaining: number | null = null;
   private storageKey = '';
+  /** Identifica cada solicitud para ignorar respuestas que llegan después de borrar o cambiar de cuenta. */
+  private requestVersion = 0;
 
   async ngOnInit(): Promise<void> {
     this.hiddenHere = this.isHidden(this.router.url);
@@ -106,6 +108,7 @@ export class AssistantChatComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.requestVersion++;
     this.releasePhotos();
     this.subscriptions.unsubscribe();
     this.stopAuthListener?.();
@@ -148,6 +151,16 @@ export class AssistantChatComponent implements OnInit, OnDestroy {
 
   get canSend(): boolean {
     return !this.sending && !this.unavailable && (!!this.draft.trim() || !!this.photo);
+  }
+
+  get canRetry(): boolean {
+    const last = this.messages.at(-1);
+    return !this.sending && !this.unavailable && last?.role === 'user' && !(last.hadPhoto && !this.pendingPhoto);
+  }
+
+  get needsPhotoAgain(): boolean {
+    const last = this.messages.at(-1);
+    return !this.sending && last?.role === 'user' && !!last.hadPhoto && !this.pendingPhoto;
   }
 
   pickPhoto(): void {
@@ -207,10 +220,14 @@ export class AssistantChatComponent implements OnInit, OnDestroy {
 
   /** Reintenta la última pregunta que no tuvo respuesta. */
   async retry(): Promise<void> {
-    if (this.messages.at(-1)?.role === 'user') await this.request();
+    if (this.needsPhotoAgain) return;
+    if (this.canRetry) await this.request();
   }
 
   clear(): void {
+    // Una respuesta que llegue después de limpiar no debe volver a poblar el chat.
+    this.requestVersion++;
+    this.sending = false;
     this.releasePhotos();
     this.messages = [];
     this.error = '';
@@ -219,27 +236,41 @@ export class AssistantChatComponent implements OnInit, OnDestroy {
   }
 
   private async request(): Promise<void> {
+    const requestVersion = ++this.requestVersion;
+    const requestUserId = this.userId;
+    const photo = this.pendingPhoto;
     this.sending = true;
     this.error = '';
     this.persist();
     this.scrollSoon();
     try {
-      const { reply, remaining } = await this.ai.chat(this.messages.slice(-12), this.pendingPhoto);
+      const { reply, remaining } = await this.ai.chat(this.messages.slice(-12), photo);
+      if (!this.isCurrentRequest(requestVersion, requestUserId)) return;
       this.pendingPhoto = null;
       this.messages = [...this.messages, { role: 'assistant', content: reply }];
       this.remaining = remaining;
       this.persist();
     } catch (error) {
+      if (!this.isCurrentRequest(requestVersion, requestUserId)) return;
       if (error instanceof AiError && error.unavailable) this.unavailable = true;
       this.error = error instanceof AiError ? error.message : 'El asistente no pudo responder ahora.';
     } finally {
-      this.sending = false;
-      this.scrollSoon(true);
+      if (this.isCurrentRequest(requestVersion, requestUserId)) {
+        this.sending = false;
+        this.scrollSoon(true);
+      }
     }
+  }
+
+  private isCurrentRequest(version: number, userId: string | null): boolean {
+    return version === this.requestVersion && userId === this.userId;
   }
 
   private setUser(id: string | null): void {
     if (id === this.userId) return;
+    // Invalida cualquier respuesta de la cuenta anterior y permite usar el chat de la nueva cuenta.
+    this.requestVersion++;
+    this.sending = false;
     // Al cerrar sesión se borra la conversación guardada en este navegador (por si es un equipo compartido).
     if (!id && this.storageKey) {
       try {

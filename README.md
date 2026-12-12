@@ -78,10 +78,11 @@ npm.cmd run build
 
 ### Inteligencia artificial (RF-44 y RF-47)
 
-La sugerencia de categoría a partir de la foto (`supabase/functions/classify-report-photo`) y el asistente (`supabase/functions/assistant-chat`) usan Gemini (`gemini-3.8-flash`, con `gemini-2.5-flash` de respaldo si el principal está saturado o sin cuota). Las claves nunca llegan a la app: se guardan como secretos de las funciones de Supabase. Para activarlas, con la [CLI de Supabase](https://supabase.com/docs/guides/cli) enlazada al proyecto:
+La sugerencia de categoría a partir de la foto (`supabase/functions/classify-report-photo`) y el asistente (`supabase/functions/assistant-chat`) usan Gemini (`gemini-4-hydrogen`, con `gemini-3.5-flash-lite` de respaldo, ambos con razonamiento bajo). Las claves nunca llegan a la app: se guardan como secretos de las funciones de Supabase. Para activarlas, con la [CLI de Supabase](https://supabase.com/docs/guides/cli) enlazada al proyecto:
 
 ```bash
 supabase secrets set GEMINI_API_KEY=<tu clave de aistudio.google.com>
+supabase secrets set GEMINI_MODEL=gemini-4-hydrogen
 supabase functions deploy classify-report-photo
 supabase functions deploy assistant-chat
 ```

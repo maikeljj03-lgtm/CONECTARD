@@ -6,8 +6,8 @@
 // se intenta una vez con el modelo de respaldo.
 
 export const GEMINI_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
-export const FALLBACK_GEMINI_MODEL = 'gemini-2.5-flash';
+export const DEFAULT_GEMINI_MODEL = 'gemini-4-hydrogen';
+export const FALLBACK_GEMINI_MODEL = 'gemini-3.5-flash-lite';
 
 export type GeminiContent =
   | { type: 'text'; text: string }
@@ -33,9 +33,9 @@ export function buildGeminiBody(model: string, request: GeminiRequest): Record<s
     system_instruction: request.system,
     input: request.input,
     store: false,
-    // thinking_level solo existe en los modelos Gemini 3; a los anteriores (el de respaldo, 2.5) no se le manda,
-    // porque lo rechazan y el respaldo fallaría justo cuando el principal está saturado.
-    generation_config: /^gemini-3/i.test(model)
+    // En Gemini 3.5 Flash-Lite y Gemini 4 Hydrogen, nivel bajo reduce la latencia
+    // sin quitar la capacidad de responder dudas normales de la app.
+    generation_config: /^gemini-(3|4)/i.test(model)
       ? { max_output_tokens: request.maxOutputTokens, thinking_level: 'low' }
       : { max_output_tokens: request.maxOutputTokens },
   };
